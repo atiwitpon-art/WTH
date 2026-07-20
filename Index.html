@@ -1,0 +1,1633 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JIG Management System | Enterprise Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap');
+        
+        body { 
+            font-family: 'Sarabun', 'Inter', sans-serif; 
+            background-color: #f8fafc; 
+        }
+        
+        /* Custom Scrollbar Premium */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Animations */
+        .toast-enter { animation: slideInRight 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+        .toast-leave { animation: fadeOut 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        .slide-up { animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes fadeOut {
+            from { opacity: 1; transform: translateX(0); }
+            to { opacity: 0; transform: translateX(20px); }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .modal-animate { animation: slideUp 0.3s ease-out forwards; }
+        
+        input[type="checkbox"] { accent-color: #4f46e5; }
+        details > summary { list-style: none; }
+        details > summary::-webkit-details-marker { display: none; }
+
+        /* Glassmorphism Classes */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.04);
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased h-screen overflow-hidden selection:bg-indigo-100 selection:text-indigo-900">
+
+    <div id="app" class="h-full"></div>
+    <div id="toast-container" class="fixed bottom-6 right-6 z-50 flex flex-col gap-3"></div>
+    <div id="modal-container"></div>
+
+    <script>
+        // --- Configuration & State ---
+        const GAS_URL = "https://script.google.com/macros/s/AKfycbwIYS8Po_EASgbXr-OtwOQ36vDOzBk5c_QtIDLcPgRtCQfp8GmJW_7noZxDbXr2sNzZ/exec"; 
+
+        const APP_CONFIG = {
+            appName: "JIG Management",
+            appDescription: "ระบบจัดการอุปกรณ์ JIG & Fixture ระดับองค์กร (Enterprise Edition)",
+            loginBackgroundImage: "https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?q=80&w=2070&auto=format&fit=crop", 
+            logoImage: "https://media.jobthai.com/v1/images/logo-pic-map/317990_logo_20221208115818.jpeg?type=webp&width=1200&quality=30&blur=1",
+            equipments: [
+                "Golden Sample Requisition",
+                "Testing Jig Requisition",
+                "Jig ติดระยะ 95-1",
+                "Jig Attach Label",
+                "Jig Attach Cable Tie",
+                "Jig Heat Shrink Tube",
+                "Jig Attach Cable Tie And Attach Label",
+                "Jig Attach Wire To Connector",
+                "Jig Attach kapton Tape",
+                "Jig Cut Sensor Cable",
+                "Jig Cut Teflon Tube",
+                "Jig Bending Resistor"
+            ],
+            lines: ["Line_Cut,Strip,Score", "Line_Assembly", "Line_Testing"],
+            positions: ["QA", "Technician", "Engineer", "Leader", "Supervisor", "Operator","Operator_Trainer"],
+            reasons: ["ใช้ใน Line ผลิต", "ใช้ในการตรวจสอบ_QA"],
+            departments: ["Production", "QA", "Engineering", "Maintenance", "Warehouse"],
+            receivers: ["Atiwit P.", "Phumin", "Aekkarak"] // เพิ่มรายชื่อผู้รับเรื่อง
+        };
+
+        let state = {
+            currentUser: null,
+            isDataLoaded: false,
+            currentView: 'dashboard',
+            searchQuery: '',
+            currentPage: 1,
+            itemsPerPage: 5,
+            jigs: [],
+            transactions: [],
+            repairs: [],
+            requests: []
+        };
+
+        let dashboardChartInstance = null; 
+
+        // --- Core UI Functions ---
+        document.addEventListener('click', function(event) {
+            const container = document.getElementById('rt_jig_container');
+            const dropdown = document.getElementById('rt_jig_dropdown');
+            if (container && dropdown) {
+                if (!container.contains(event.target)) {
+                    dropdown.classList.add('hidden');
+                    const inputSearch = document.getElementById('rt_jig_search_input');
+                    const hiddenId = document.getElementById('rt_jigId');
+                    const hiddenName = document.getElementById('rt_equip_hidden');
+                    if (!hiddenId.value || inputSearch.value.trim() === '') {
+                        window.clearJigReturnSelection(false); 
+                    } else {
+                        inputSearch.value = `${hiddenName.value} : ${hiddenId.value}`;
+                    }
+                }
+            }
+        });
+
+        async function loadDataFromServer() {
+            if (GAS_URL) {
+                try {
+                    const response = await fetch(`${GAS_URL}?action=getData`);
+                    const data = await response.json();
+                    if(data.jigs) state.jigs = data.jigs;
+                    if(data.transactions) state.transactions = data.transactions;
+                    if(data.repairs) state.repairs = data.repairs; 
+                    if(data.requests) state.requests = data.requests; 
+                    state.isDataLoaded = true;
+                    return;
+                } catch(err) { console.warn('ใช้ข้อมูลจำลอง (ไม่สามารถเชื่อมต่อฐานข้อมูลได้)'); }
+            } 
+            return new Promise(resolve => setTimeout(() => { state.isDataLoaded = true; resolve(); }, 300)); 
+        }
+
+        async function sendDataToGAS(action, payload) {
+            if (GAS_URL) {
+                try {
+                    const response = await fetch(GAS_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({ action: action, ...payload })
+                    });
+                    return await response.json();
+                } catch (e) { 
+                    console.log('Mocking response due to CORS/Network');
+                    throw e;
+                }
+            }
+
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    if (action === 'login') {
+                        if (payload.username === 'admin' && payload.password === 'admin123') {
+                            resolve({ status: 'success', user: { name: 'สมชาย (Admin)', role: 'admin', username: payload.username } });
+                        } else if (payload.username === 'operator' && payload.password === '1234') {
+                            resolve({ status: 'success', user: { name: 'สมศรี (Operator)', role: 'operator', username: payload.username } });
+                        } else {
+                            resolve({ status: 'error', message: 'ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง' });
+                        }
+                    } else resolve({ status: 'success' });
+                }, 400);
+            });
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const styles = { 
+                success: 'bg-white text-slate-800 border-l-4 border-emerald-500', 
+                error: 'bg-white text-slate-800 border-l-4 border-rose-500', 
+                info: 'bg-white text-slate-800 border-l-4 border-indigo-500' 
+            };
+            const icons = { 
+                success: '<div class="p-1.5 bg-emerald-100 text-emerald-600 rounded-full"><i data-lucide="check" class="w-4 h-4"></i></div>', 
+                error: '<div class="p-1.5 bg-rose-100 text-rose-600 rounded-full"><i data-lucide="x" class="w-4 h-4"></i></div>', 
+                info: '<div class="p-1.5 bg-indigo-100 text-indigo-600 rounded-full"><i data-lucide="info" class="w-4 h-4"></i></div>' 
+            };
+
+            toast.className = `${styles[type]} px-4 py-3.5 rounded-xl shadow-[0_10px_40px_rgba(0,0,0,0.08)] flex items-center gap-3 toast-enter min-w-[300px] z-50 relative glass-card`;
+            toast.innerHTML = `${icons[type]}<span class="font-medium text-sm">${message}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons({ root: toast });
+            setTimeout(() => { toast.classList.replace('toast-enter', 'toast-leave'); setTimeout(() => toast.remove(), 300); }, 3500);
+        }
+
+        function showModal(title, content, onConfirm, confirmText = 'ยืนยัน', confirmColor = 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-200') {
+            const container = document.getElementById('modal-container');
+            container.innerHTML = `
+                <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 transition-opacity p-4">
+                    <div class="bg-white rounded-2xl shadow-2xl p-6 md:p-8 w-full max-w-md modal-animate border border-slate-100 max-h-[90vh] overflow-y-auto">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="p-2 bg-slate-100 text-slate-600 rounded-xl"><i data-lucide="alert-circle" class="w-6 h-6"></i></div>
+                            <h3 class="text-xl font-bold text-slate-800">${title}</h3>
+                        </div>
+                        <div class="text-slate-600 mb-8 text-sm md:text-base leading-relaxed">${content}</div>
+                        <div class="flex justify-end gap-3 mt-4 pt-4 border-t border-slate-100">
+                            <button onclick="closeModal()" class="px-5 py-2.5 text-slate-600 hover:bg-slate-100 rounded-xl transition-colors font-medium">ยกเลิก</button>
+                            <button id="modal-confirm-btn" class="px-5 py-2.5 ${confirmColor} text-white rounded-xl transition-all shadow-lg font-medium">${confirmText}</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons({ root: container });
+            document.getElementById('modal-confirm-btn').onclick = () => { onConfirm(); };
+        }
+
+        function closeModal() { document.getElementById('modal-container').innerHTML = ''; }
+
+        function getStatusBadge(status, actionType) {
+            if (actionType === 'borrow') {
+                if (status === 'pending_borrow') return '<span class="px-3 py-1 rounded-full bg-amber-50 text-amber-600 border border-amber-200/60 text-xs font-semibold flex items-center gap-1.5 w-max"><div class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></div> รออนุมัติเบิก</span>';
+                if (['approved_borrow', 'pending_return', 'approved_return', 'rejected_return'].includes(status)) return '<span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200/60 text-xs font-semibold flex items-center gap-1.5 w-max"><i data-lucide="check" class="w-3 h-3"></i> อนุมัติเบิกแล้ว</span>';
+                if (status === 'rejected_borrow') return '<span class="px-3 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200/60 text-xs font-semibold flex items-center gap-1.5 w-max"><i data-lucide="x" class="w-3 h-3"></i> ไม่อนุมัติเบิก</span>';
+            } 
+            else if (actionType === 'return') {
+                if (status === 'pending_return') return '<span class="px-3 py-1 rounded-full bg-blue-50 text-blue-600 border border-blue-200/60 text-xs font-semibold flex items-center gap-1.5 w-max"><div class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></div> รออนุมัติคืน</span>';
+                if (status === 'approved_return') return '<span class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-200/60 text-xs font-semibold flex items-center gap-1.5 w-max"><i data-lucide="check-check" class="w-3 h-3"></i> อนุมัติคืนแล้ว</span>';
+                if (status === 'rejected_return') return '<span class="px-3 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200/60 text-xs font-semibold flex items-center gap-1.5 w-max"><i data-lucide="x" class="w-3 h-3"></i> ไม่อนุมัติคืน</span>';
+            }
+            else if (actionType === 'repair' || actionType === 'request') {
+                if (status === 'pending') return '<span class="px-3 py-1 rounded-full bg-amber-50 text-amber-600 border border-amber-200/60 text-xs font-semibold flex items-center gap-1.5 w-max"><div class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></div> รออนุมัติ</span>';
+                if (status === 'approved') return '<span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200/60 text-xs font-semibold flex items-center gap-1.5 w-max"><i data-lucide="check" class="w-3 h-3"></i> อนุมัติแล้ว</span>';
+                if (status === 'rejected') return '<span class="px-3 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200/60 text-xs font-semibold flex items-center gap-1.5 w-max"><i data-lucide="x" class="w-3 h-3"></i> ไม่อนุมัติ</span>';
+            }
+            
+            return `<span class="px-3 py-1 rounded-full bg-slate-50 text-slate-600 border border-slate-200/60 text-xs font-semibold flex items-center gap-1.5 w-max">${status || '-'}</span>`;
+        }
+
+        // --- Authentication ---
+        async function handleLogin(event) {
+            event.preventDefault();
+            const user = document.getElementById('login_username').value.trim();
+            const pass = document.getElementById('login_password').value.trim();
+            const btn = document.getElementById('btn-login');
+            
+            const originalText = btn.innerHTML;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i> Authenticating...`;
+            btn.classList.add('opacity-80', 'cursor-not-allowed');
+            lucide.createIcons({ root: btn });
+            
+            try {
+                const loginPromise = sendDataToGAS('login', { username: user, password: pass });
+                const dataPromise = !state.isDataLoaded ? loadDataFromServer() : Promise.resolve();
+
+                const [res] = await Promise.all([loginPromise, dataPromise]);
+
+                if (res.status === 'success') {
+                    state.currentUser = res.user;
+                    state.currentView = res.user.role === 'admin' ? 'dashboard' : 'borrow';
+                    showToast(`ยินดีต้อนรับคุณ ${res.user.name}`, 'success');
+                    renderApp(); 
+                } else {
+                    showToast(res.message || 'รหัสผ่านไม่ถูกต้อง', 'error');
+                    btn.innerHTML = originalText;
+                    btn.classList.remove('opacity-80', 'cursor-not-allowed');
+                    lucide.createIcons({ root: btn });
+                }
+            } catch (err) {
+                showToast('เชื่อมต่อล้มเหลว', 'error');
+                btn.innerHTML = originalText;
+                btn.classList.remove('opacity-80', 'cursor-not-allowed');
+                lucide.createIcons({ root: btn });
+            }
+        }
+
+        function logout() {
+            showModal('ยืนยันการออกจากระบบ', 'คุณต้องการออกจากระบบและกลับสู่หน้าล็อกอินใช่หรือไม่?', () => {
+                state.currentUser = null; 
+                state.isDataLoaded = false; 
+                closeModal();
+                renderApp();
+            }, 'ออกจากระบบ', 'bg-rose-600 hover:bg-rose-700 shadow-rose-200');
+        }
+
+        // --- Layout & Renders ---
+        function renderLogin() {
+            const logoElement = APP_CONFIG.logoImage 
+                ? `<img src="${APP_CONFIG.logoImage}" alt="Logo" class="h-16 md:h-20 object-contain rounded-2xl bg-white/20 p-2 backdrop-blur-md border border-white/30 shadow-2xl">`
+                : `<div class="w-20 h-20 bg-white/20 backdrop-blur-md rounded-2xl flex items-center justify-center border border-white/30 shadow-2xl"><i data-lucide="layers" class="w-10 h-10 text-white"></i></div>`;
+
+            return `
+                <div class="flex min-h-screen font-['Inter'] bg-slate-50">
+                    <div class="hidden lg:flex lg:w-[55%] relative overflow-hidden items-center justify-center bg-cover bg-center" style="background-image: url('${APP_CONFIG.loginBackgroundImage}');">
+                        <div class="absolute inset-0 bg-gradient-to-br from-indigo-900/90 via-slate-900/80 to-blue-900/90 mix-blend-multiply"></div>
+                        <div class="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10"></div>
+                        <div class="relative z-10 text-center text-white p-12 max-w-2xl slide-up">
+                            <div class="mb-10 flex justify-center">${logoElement}</div>
+                            <h2 class="text-3xl md:text-4xl font-extrabold mb-4 tracking-tight leading-tight">${APP_CONFIG.appName} <span class="text-indigo-300">Enterprise</span></h2>
+                            <p class="text-indigo-100/80 text-lg font-light leading-relaxed font-['Sarabun'] max-w-lg mx-auto">${APP_CONFIG.appDescription}</p>
+                        </div>
+                    </div>
+                    
+                    <div class="w-full lg:w-[45%] flex items-center justify-center p-8 sm:p-12 relative bg-white lg:rounded-l-[2.5rem] shadow-[-20px_0_40px_rgba(0,0,0,0.05)] z-20">
+                        <div class="w-full max-w-[400px] mx-auto modal-animate">
+                            <div class="mb-10 text-center lg:text-left">
+                                <div class="w-12 h-12 bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-600 mb-6 mx-auto lg:mx-0 shadow-sm border border-indigo-100">
+                                    <i data-lucide="shield-check" class="w-6 h-6"></i>
+                                </div>
+                                <h1 class="text-3xl font-bold text-slate-900 mb-2 tracking-tight">เข้าสู่ระบบ</h1>
+                                <p class="text-slate-500 text-sm font-['Sarabun']">กรุณากรอกรหัสพนักงานเพื่อใช้งานระบบ</p>
+                            </div>
+                            
+                            <form onsubmit="handleLogin(event)" class="space-y-5">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Employee ID</label>
+                                    <div class="relative">
+                                        <i data-lucide="user" class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400"></i>
+                                        <input type="text" id="login_username" required autofocus class="w-full pl-11 pr-4 py-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all placeholder-slate-400 text-slate-800 font-medium" placeholder="Ex. EMP001">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Password</label>
+                                    <div class="relative">
+                                        <i data-lucide="lock" class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400"></i>
+                                        <input type="password" id="login_password" required class="w-full pl-11 pr-4 py-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all placeholder-slate-400 text-slate-800 font-medium" placeholder="••••••••">
+                                    </div>
+                                </div>
+                                
+                                <button type="submit" id="btn-login" class="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white py-4 rounded-xl transition-all shadow-lg shadow-indigo-500/30 hover:shadow-indigo-500/50 hover:-translate-y-0.5 font-bold text-base mt-6">
+                                    Sign In <i data-lucide="arrow-right" class="w-4 h-4 ml-1"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function getSidebarMenuHTML(role) {
+            let pendingTxCount = 0;
+            state.transactions.forEach(t => {
+                if (t.statusBorrow === 'pending_borrow') pendingTxCount++;
+                if (t.statusReturn === 'pending_return') pendingTxCount++;
+            });
+
+            let pendingRepairCount = state.repairs.filter(r => r.status === 'pending').length;
+            let pendingRequestCount = state.requests.filter(r => r.status === 'pending').length;
+
+            const menuItems = role === 'admin' ? [
+                { id: 'dashboard', icon: 'layout-dashboard', label: 'ภาพรวมระบบ' },
+                { id: 'jigs', icon: 'box', label: 'จัดการคลัง JIG' },
+                { id: 'ap_transactions', icon: 'clipboard-check', label: 'รออนุมัติ เบิก-คืน', badge: pendingTxCount },
+                { id: 'ap_repairs', icon: 'wrench', label: 'รออนุมัติ แจ้งซ่อม', badge: pendingRepairCount },
+                { id: 'ap_requests', icon: 'plus-square', label: 'รออนุมัติ สร้าง JIG', badge: pendingRequestCount },
+                { id: 'history', icon: 'history', label: 'ประวัติทั้งหมด' }
+            ] : [
+                { id: 'borrow', icon: 'arrow-down-to-line', label: 'ทำเรื่องเบิก JIG' },
+                { id: 'return', icon: 'arrow-up-to-line', label: 'ทำเรื่องคืน JIG' },
+                { id: 'repair', icon: 'wrench', label: 'แจ้งซ่อม JIG' },
+                { id: 'request', icon: 'plus-square', label: 'ขอสร้าง JIG เสริม' },
+                { id: 'ophistory', icon: 'history', label: 'ประวัติของฉัน' }
+            ];
+
+            return menuItems.map(item => {
+                const isActive = state.currentView === item.id;
+                return `
+                <button onclick="changeView('${item.id}')" class="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl mb-1.5 transition-all duration-200 ${isActive ? 'bg-indigo-50/80 text-indigo-700 font-bold shadow-sm border-l-4 border-indigo-600' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800 font-medium'}">
+                    <i data-lucide="${item.icon}" class="${isActive ? 'text-indigo-600' : 'text-slate-400'} w-5 h-5"></i>
+                    ${item.label}
+                    ${item.badge ? `<span class="ml-auto bg-rose-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">${item.badge}</span>` : ''}
+                </button>
+            `}).join('');
+        }
+
+        function renderBaseLayout(role) {
+            return `
+                <div id="app-layout" class="flex h-screen bg-slate-50 font-['Sarabun']">
+                    <!-- Sidebar -->
+                    <aside class="w-64 bg-white border-r border-slate-200/60 flex flex-col hidden md:flex shrink-0 z-20">
+                        <div class="h-20 flex items-center px-6 border-b border-slate-100 shrink-0">
+                            <div class="flex items-center gap-2.5 text-indigo-700">
+                                <div class="bg-indigo-600 p-1.5 rounded-lg text-white shadow-md shadow-indigo-200"><i data-lucide="cpu" class="w-5 h-5"></i></div>
+                                <span class="font-extrabold text-lg tracking-tight font-['Inter']">JIG<span class="text-slate-800 font-medium">Manage</span></span>
+                            </div>
+                        </div>
+                        <nav id="sidebar-menu-container" class="flex-1 px-4 py-6 overflow-y-auto"></nav>
+                        
+                        <div class="p-4 border-t border-slate-100 shrink-0 bg-slate-50/50">
+                            <div class="flex items-center gap-3 mb-4 px-2 bg-white p-2.5 rounded-xl shadow-sm border border-slate-100">
+                                <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-500 to-blue-500 text-white flex items-center justify-center font-bold shadow-inner">${state.currentUser.name.charAt(0)}</div>
+                                <div class="overflow-hidden">
+                                    <p class="text-sm font-bold text-slate-800 truncate">${state.currentUser.name}</p>
+                                    <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">${state.currentUser.role}</p>
+                                </div>
+                            </div>
+                            <button onclick="logout()" class="w-full flex items-center justify-center gap-2 text-slate-600 hover:text-rose-600 hover:bg-rose-50 py-2.5 rounded-xl transition-colors text-sm font-semibold"><i data-lucide="log-out" class="w-4 h-4"></i> ออกจากระบบ</button>
+                        </div>
+                    </aside>
+
+                    <!-- Main Content -->
+                    <main class="flex-1 flex flex-col h-screen overflow-hidden relative">
+                        <!-- Top Header -->
+                        <header class="hidden md:flex bg-white/70 backdrop-blur-xl h-20 border-b border-slate-200/50 items-center justify-end px-8 sticky top-0 z-10 shrink-0">
+                            <button onclick="refreshData()" class="flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-indigo-600 transition-colors bg-white hover:bg-indigo-50 border border-slate-200 px-4 py-2 rounded-xl shadow-sm hover:shadow-md">
+                                <i data-lucide="refresh-cw" class="w-4 h-4"></i> Sync Data
+                            </button>
+                        </header>
+
+                        <!-- Mobile Header -->
+                        <header class="md:hidden glass-card h-16 border-b border-slate-200/50 flex items-center justify-between px-5 sticky top-0 z-10 shrink-0">
+                            <span class="font-extrabold text-indigo-700 tracking-tight font-['Inter']">JIG<span class="text-slate-800">Manage</span></span>
+                            <div class="flex items-center gap-4">
+                                <button onclick="refreshData()" class="text-slate-500 hover:text-indigo-600"><i data-lucide="refresh-cw" class="w-5 h-5"></i></button>
+                                <button onclick="logout()" class="text-slate-500 hover:text-rose-600"><i data-lucide="log-out" class="w-5 h-5"></i></button>
+                            </div>
+                        </header>
+
+                        <div id="page-content" class="flex-1 overflow-y-auto p-4 md:p-8 md:pt-6 pb-24"></div>
+                    </main>
+                </div>
+            `;
+        }
+
+        // --- Views ---
+        function renderDashboard() {
+            const available = state.jigs.filter(j => {
+                const s = String(j.status || '').trim().toLowerCase();
+                return s === 'available' || s === '';
+            }).length;
+            const inUse = state.jigs.filter(j => String(j.status || '').trim().toLowerCase() === 'in-use').length;
+            const maintenance = state.jigs.filter(j => String(j.status || '').trim().toLowerCase() === 'maintenance').length;
+            
+            setTimeout(() => {
+                const ctx = document.getElementById('statusChart');
+                if(ctx) {
+                    if(dashboardChartInstance) { dashboardChartInstance.destroy(); }
+                    dashboardChartInstance = new Chart(ctx, { 
+                        type: 'doughnut', 
+                        data: { 
+                            labels: ['พร้อมใช้งาน', 'ถูกใช้งานอยู่', 'ส่งซ่อม/ติดขัด'], 
+                            datasets: [{ data: [available, inUse, maintenance], backgroundColor: ['#10b981', '#f59e0b', '#f43f5e'], borderWidth: 0, hoverOffset: 4 }] 
+                        }, 
+                        options: { 
+                            responsive: true, maintainAspectRatio: false,
+                            plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 20, font: { family: 'Sarabun' } } } },
+                            cutout: '75%'
+                        } 
+                    });
+                }
+            }, 50);
+
+            return `
+                <div class="fade-in max-w-7xl mx-auto slide-up">
+                    <h2 class="text-2xl font-bold text-slate-800 mb-6">ภาพรวมระบบ (Dashboard)</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 mb-8">
+                        <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex items-center gap-5 hover:shadow-md transition-shadow relative overflow-hidden group">
+                            <div class="absolute right-0 top-0 w-24 h-24 bg-emerald-50 rounded-bl-full -z-0 transition-transform group-hover:scale-110"></div>
+                            <div class="p-3.5 bg-emerald-50 text-emerald-600 rounded-2xl z-10 border border-emerald-100"><i data-lucide="check-circle-2" class="w-7 h-7"></i></div>
+                            <div class="z-10"><p class="text-slate-500 font-semibold text-sm mb-0.5">พร้อมใช้งาน</p><p class="text-3xl font-black text-slate-800">${available}</p></div>
+                        </div>
+                        <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex items-center gap-5 hover:shadow-md transition-shadow relative overflow-hidden group">
+                            <div class="absolute right-0 top-0 w-24 h-24 bg-amber-50 rounded-bl-full -z-0 transition-transform group-hover:scale-110"></div>
+                            <div class="p-3.5 bg-amber-50 text-amber-600 rounded-2xl z-10 border border-amber-100"><i data-lucide="arrow-down-to-line" class="w-7 h-7"></i></div>
+                            <div class="z-10"><p class="text-slate-500 font-semibold text-sm mb-0.5">กำลังถูกยืมไปใช้</p><p class="text-3xl font-black text-slate-800">${inUse}</p></div>
+                        </div>
+                        <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex items-center gap-5 hover:shadow-md transition-shadow relative overflow-hidden group">
+                            <div class="absolute right-0 top-0 w-24 h-24 bg-rose-50 rounded-bl-full -z-0 transition-transform group-hover:scale-110"></div>
+                            <div class="p-3.5 bg-rose-50 text-rose-600 rounded-2xl z-10 border border-rose-100"><i data-lucide="wrench" class="w-7 h-7"></i></div>
+                            <div class="z-10"><p class="text-slate-500 font-semibold text-sm mb-0.5">รอซ่อม/ติดขัด</p><p class="text-3xl font-black text-slate-800">${maintenance}</p></div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 h-96 flex flex-col">
+                        <h3 class="text-lg font-bold text-slate-700 mb-4 flex items-center gap-2"><i data-lucide="pie-chart" class="w-5 h-5 text-indigo-500"></i> สัดส่วนสถานะอุปกรณ์ทั้งหมด</h3>
+                        <div class="flex-1 relative"><canvas id="statusChart"></canvas></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- Helper Options ---
+        function getEquipmentOptions() { return `<option value="">-- เลือกอุปกรณ์ --</option>` + APP_CONFIG.equipments.map(e => `<option value="${e}">${e}</option>`).join(''); }
+        function getLineOptions(max) { let opts = `<option value="">-- เลือกไลน์ผลิต --</option>`; for(let i=0; i < Math.min(max, APP_CONFIG.lines.length); i++) opts += `<option value="${APP_CONFIG.lines[i]}">${APP_CONFIG.lines[i]}</option>`; return opts; }
+        function getPositionOptions() { return `<option value="">-- เลือกส่วน/ตำแหน่ง --</option>` + APP_CONFIG.positions.map(p => `<option value="${p}">${p}</option>`).join(''); }
+        function getReasonOptions() { return `<option value="">-- เลือกเหตุผล --</option>` + APP_CONFIG.reasons.map(r => `<option value="${r}">${r}</option>`).join(''); }
+        function getDeptOptions() { return `<option value="">-- เลือกแผนก --</option>` + APP_CONFIG.departments.map(d => `<option value="${d}">${d}</option>`).join(''); }
+        function getReceiverOptions() { return `<option value="">-- เลือกผู้รับเรื่อง --</option>` + APP_CONFIG.receivers.map(r => `<option value="${r}">${r}</option>`).join(''); } // Helper สำหรับผู้รับเรื่อง
+
+        function getTodayDate() {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            let mm = today.getMonth() + 1; 
+            let dd = today.getDate();
+            if (dd < 10) dd = '0' + dd;
+            if (mm < 10) mm = '0' + mm;
+            return yyyy + '-' + mm + '-' + dd;
+        }
+
+        function formatDriveImageUrl(url) {
+            if (!url) return url;
+            if (url.includes('drive.google.com')) {
+                let fileId = '';
+                const match1 = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+                if (match1 && match1[1]) fileId = match1[1];
+                else {
+                    const match2 = url.match(/id=([a-zA-Z0-9_-]+)/);
+                    if (match2 && match2[1]) fileId = match2[1];
+                }
+                
+                if (fileId) {
+                    return `https://drive.google.com/thumbnail?id=${fileId}&sz=w800`; 
+                }
+            }
+            return url;
+        }
+
+        window.getFallbackImageUrl = function(equip, id) {
+            if (!equip) return '';
+            const cleanId = id ? id.trim().toUpperCase() : '';
+            const colors = ['f59e0b', '4f46e5', '10b981', 'ec4899', '8b5cf6', '06b6d4', 'f97316'];
+            const colorIndex = equip.length % colors.length;
+            const bgColor = colors[colorIndex];
+            const encodedEquip = encodeURIComponent(equip);
+            return `https://placehold.co/600x400/${bgColor}/ffffff?text=${encodedEquip}\\n${cleanId}`;
+        };
+
+        window.getJigImageUrl = function(equip, id) {
+            const cleanId = id.trim().toUpperCase();
+            const cleanEquip = equip.trim().toLowerCase();
+            
+            const jig = state.jigs.find(j => 
+                String(j.id).trim().toUpperCase() === cleanId &&
+                String(j.name).trim().toLowerCase() === cleanEquip
+            );
+            
+            if (jig && jig.imageUrl && jig.imageUrl.trim() !== '') {
+                return formatDriveImageUrl(jig.imageUrl);
+            }
+            return window.getFallbackImageUrl(equip, id);
+        }
+
+        window.checkAndShowJigImage = function() {
+            const equip = document.getElementById('b_equip')?.value;
+            const jigId = document.getElementById('b_jigId')?.value.trim();
+            const container = document.getElementById('jig-image-preview-container');
+            const img = document.getElementById('jig-image-preview');
+
+            if (!container || !img) return;
+
+            if (equip && jigId.length >= 3) {
+                const url = window.getJigImageUrl(equip, jigId);
+                if(url) {
+                    img.src = url;
+                    container.classList.remove('hidden');
+                    container.classList.add('fade-in'); 
+                } else {
+                    container.classList.add('hidden');
+                }
+            } else {
+                container.classList.add('hidden');
+            }
+        };
+
+        window.checkAndShowReturnJigImage = function() {
+            const equip = document.getElementById('rt_equip_hidden')?.value;
+            const jigId = document.getElementById('rt_jigId')?.value.trim();
+            const container = document.getElementById('rt-jig-image-preview-container');
+            const img = document.getElementById('rt-jig-image-preview');
+
+            if (!container || !img) return;
+
+            if (equip && jigId) {
+                const url = window.getJigImageUrl(equip, jigId);
+                if(url) {
+                    img.src = url;
+                    container.classList.remove('hidden');
+                    container.classList.add('fade-in'); 
+                } else {
+                    container.classList.add('hidden');
+                }
+            } else {
+                container.classList.add('hidden');
+            }
+        };
+
+        // --- JIG Return Logic ---
+        window.renderInUseJigsDropdownList = function() {
+            const inUseJigs = state.jigs.filter(j => String(j.status || '').trim().toLowerCase() === 'in-use');
+            if (inUseJigs.length === 0) {
+                return `<div class="px-4 py-8 text-slate-400 text-sm text-center flex flex-col items-center gap-3"><div class="p-3 bg-slate-50 rounded-full"><i data-lucide="check-circle" class="w-6 h-6 text-slate-300"></i></div>ไม่มีอุปกรณ์ที่กำลังถูกยืมในระบบ</div>`;
+            }
+            return inUseJigs.map(j => `
+                <div class="rt-jig-option px-5 py-3 hover:bg-indigo-50 cursor-pointer border-b border-slate-50 last:border-0 transition-colors group" 
+                    onclick="selectJigReturn('${j.id}', '${j.name}')" 
+                    data-search="${j.id.toLowerCase()} ${j.name.toLowerCase()}">
+                    <div class="font-bold text-slate-800 group-hover:text-indigo-700 text-sm md:text-base transition-colors">${j.name}</div>
+                    <div class="text-xs text-slate-500 font-medium mt-1 flex items-center gap-1"><i data-lucide="tag" class="w-3 h-3"></i> ${j.id}</div>
+                </div>
+            `).join('');
+        };
+
+        window.filterJigReturnList = function(query) {
+            const q = query.toLowerCase().trim();
+            const options = document.querySelectorAll('.rt-jig-option');
+            options.forEach(opt => {
+                const searchTxt = opt.getAttribute('data-search');
+                opt.style.display = searchTxt.includes(q) ? 'block' : 'none';
+            });
+            document.getElementById('rt_jig_dropdown').classList.remove('hidden');
+            const clearBtn = document.getElementById('rt_jig_clear_btn');
+            if(clearBtn) clearBtn.classList.toggle('hidden', q.length === 0);
+        };
+
+        window.selectJigReturn = function(id, name) {
+            document.getElementById('rt_jigId').value = id;
+            document.getElementById('rt_equip_hidden').value = name;
+            
+            const searchInput = document.getElementById('rt_jig_search_input');
+            searchInput.value = `${name}  •  ${id}`;
+            searchInput.classList.add('bg-indigo-50', 'border-indigo-300', 'text-indigo-900', 'font-bold');
+            
+            document.getElementById('rt_jig_dropdown').classList.add('hidden');
+            document.getElementById('rt_jig_clear_btn').classList.remove('hidden');
+            
+            triggerJigSelectLogic(id, name);
+            window.checkAndShowReturnJigImage(); 
+        };
+
+        window.clearJigReturnSelection = function(focusBack = true) {
+            const searchInput = document.getElementById('rt_jig_search_input');
+            searchInput.value = '';
+            searchInput.classList.remove('bg-indigo-50', 'border-indigo-300', 'text-indigo-900', 'font-bold');
+            
+            document.getElementById('rt_jigId').value = '';
+            document.getElementById('rt_equip_hidden').value = '';
+            document.getElementById('rt_jig_clear_btn').classList.add('hidden');
+            
+            window.clearJigReturnFields();
+            window.checkAndShowReturnJigImage(); 
+            
+            document.querySelectorAll('.rt-jig-option').forEach(opt => opt.style.display = 'block');
+            if(focusBack) searchInput.focus();
+        };
+
+        window.clearJigReturnFields = function() {
+            const setFieldState = (id, value, isLocked, placeholder = '') => {
+                const el = document.getElementById(id);
+                if(!el) return;
+                el.value = value;
+                el.readOnly = isLocked;
+                el.className = isLocked 
+                    ? 'w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-100/50 text-slate-500 outline-none cursor-not-allowed transition-all text-sm'
+                    : 'w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 text-slate-800 outline-none transition-all text-sm';
+                if(!isLocked) el.placeholder = placeholder;
+            };
+            
+            setFieldState('rt_borrower', '', true);
+            setFieldState('rt_qty', '', true);
+            setFieldState('rt_line', '', true);
+            setFieldState('rt_position', '', true);
+        };
+
+        window.triggerJigSelectLogic = function(selectedJigId, jigName) {
+            const safeJigId = String(selectedJigId).trim().toLowerCase();
+            const borrowTxs = state.transactions.filter(t => 
+                String(t.jigId).trim().toLowerCase() === safeJigId && 
+                (t.equipment === jigName || !t.equipment) && 
+                t.statusBorrow === 'approved_borrow' 
+            ).sort((a,b) => new Date(b.timeBorrow) - new Date(a.timeBorrow));
+
+            const latestBorrow = borrowTxs[0];
+
+            const setFieldState = (id, value) => {
+                const el = document.getElementById(id);
+                if(el) { el.value = value; el.readOnly = true; el.className = 'w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 outline-none cursor-not-allowed transition-all text-sm font-medium'; }
+            };
+
+            if(latestBorrow) {
+                setFieldState('rt_borrower', latestBorrow.userBorrow || '-');
+                setFieldState('rt_qty', latestBorrow.qty || '1');
+                setFieldState('rt_line', latestBorrow.line || '-');
+                setFieldState('rt_position', latestBorrow.positionBorrow || '-');
+                showToast('ดึงข้อมูลการเบิกล่าสุดสำเร็จ', 'success');
+            } else {
+                window.clearJigReturnFields();
+                showToast('ไม่พบประวัติเบิก (อาจมีการคืนไปแล้ว หรือข้อมูลไม่สมบูรณ์)', 'info');
+            }
+        };
+
+        // --- Operator Forms ---
+        function createOperatorForm(title, icon, theme, formId, actionType, fieldsHTML, btnText = '<i data-lucide="send" class="w-5 h-5"></i> บันทึกและส่งคำร้อง') {
+            const themes = {
+                blue: { bg: 'bg-blue-50', text: 'text-blue-600', btn: 'bg-blue-600 hover:bg-blue-700 shadow-blue-500/30' },
+                indigo: { bg: 'bg-indigo-50', text: 'text-indigo-600', btn: 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-500/30' },
+                rose: { bg: 'bg-rose-50', text: 'text-rose-600', btn: 'bg-rose-600 hover:bg-rose-700 shadow-rose-500/30' },
+                amber: { bg: 'bg-amber-50', text: 'text-amber-600', btn: 'bg-amber-600 hover:bg-amber-700 shadow-amber-500/30' }
+            };
+            const t = themes[theme] || themes.blue;
+
+            return `
+                <div class="fade-in max-w-3xl mx-auto mt-2 slide-up">
+                    <div class="bg-white p-6 md:p-10 rounded-[2rem] shadow-xl shadow-slate-200/40 border border-slate-100">
+                        <div class="flex items-center gap-4 mb-8">
+                            <div class="p-3.5 ${t.bg} ${t.text} rounded-2xl"><i data-lucide="${icon}" class="w-7 h-7"></i></div>
+                            <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight">${title}</h2>
+                        </div>
+                        <form onsubmit="processForm(event, '${actionType}')" id="${formId}" class="space-y-5">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                ${fieldsHTML}
+                            </div>
+                            <div class="pt-6 mt-8 border-t border-slate-100 flex justify-end">
+                                <button type="submit" class="px-8 py-3.5 ${t.btn} text-white rounded-xl shadow-lg transition-all hover:-translate-y-0.5 font-bold flex items-center gap-2">
+                                    ${btnText}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderOperatorBorrow() {
+            const userName = state.currentUser ? state.currentUser.name : '';
+            const inputClass = "w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:bg-white bg-slate-50 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all text-sm";
+            const fields = `
+                <div class="md:col-span-2"><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">เลือกอุปกรณ์ <span class="text-rose-500">*</span></label><select id="b_equip" required class="${inputClass}" onchange="checkAndShowJigImage()">${getEquipmentOptions()}</select></div>
+                <div><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">รหัส JIG <span class="text-rose-500">*</span></label><input type="text" id="b_jigId" required class="${inputClass}" placeholder="เช่น JIG-001" oninput="checkAndShowJigImage()"></div>
+                <div><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">จำนวน <span class="text-rose-500">*</span></label><input type="number" id="b_qty" min="1" value="1" required class="${inputClass}"></div>
+                
+                <div id="jig-image-preview-container" class="md:col-span-2 hidden transition-all duration-300 bg-slate-50 rounded-2xl p-4 border border-slate-200">
+                    <label class="block text-xs font-bold text-slate-600 mb-2 uppercase tracking-wider flex items-center gap-1.5"><i data-lucide="image" class="w-4 h-4 text-blue-500"></i> รูปภาพ JIG ที่จะเบิก</label>
+                    <div class="bg-white rounded-xl border border-slate-100 p-2 flex justify-center items-center overflow-hidden shadow-sm">
+                        <img id="jig-image-preview" src="" alt="JIG Preview" class="max-h-60 object-contain rounded-lg" onerror="this.onerror=null; this.src=window.getFallbackImageUrl(document.getElementById('b_equip').value, document.getElementById('b_jigId').value);">
+                    </div>
+                </div>
+
+                <div><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">ผู้เบิก <span class="text-rose-500">*</span></label><input type="text" id="b_user" value="${userName}" required class="${inputClass} bg-slate-100 text-slate-500 cursor-not-allowed" readonly></div>
+                <div><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">ไลน์ผลิต <span class="text-rose-500">*</span></label><select id="b_line" required class="${inputClass}">${getLineOptions(3)}</select></div>
+                <div><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">ส่วน/ตำแหน่ง <span class="text-rose-500">*</span></label><select id="b_position" required class="${inputClass}">${getPositionOptions()}</select></div>
+                <div class="md:col-span-2"><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">เหตุผล <span class="text-rose-500">*</span></label><select id="b_reason" required class="${inputClass}">${getReasonOptions()}</select></div>
+                <div class="md:col-span-2"><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">รายละเอียดเพิ่มเติม</label><textarea id="b_details" rows="2" class="${inputClass}" placeholder="ระบุข้อมูลเพิ่มเติมถ้ามี..."></textarea></div>
+            `;
+            return createOperatorForm('ฟอร์มขอเบิกอุปกรณ์', 'arrow-down-to-line', 'blue', 'form-borrow', 'borrow', fields);
+        }
+
+        function renderOperatorReturn() {
+            const userName = state.currentUser ? state.currentUser.name : '';
+            const inputClass = "w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-100/50 text-slate-500 outline-none cursor-not-allowed transition-all text-sm";
+            const fields = `
+                <div class="md:col-span-2 relative" id="rt_jig_container">
+                    <label class="block text-xs font-bold text-indigo-700 mb-2 uppercase tracking-wider">ค้นหา JIG ที่ต้องการคืน <span class="text-rose-500">*</span></label>
+                    <input type="hidden" id="rt_jigId" required><input type="hidden" id="rt_equip_hidden" required>
+                    
+                    <div class="relative group">
+                        <input type="text" id="rt_jig_search_input" placeholder="คลิกเพื่อเลือก หรือ พิมพ์ชื่อ/รหัส JIG..." 
+                            class="w-full px-5 py-4 rounded-xl border-2 border-indigo-100 bg-white focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-400 text-slate-800 outline-none transition-all placeholder-slate-400 shadow-sm"
+                            onfocus="document.getElementById('rt_jig_dropdown').classList.remove('hidden')" 
+                            oninput="filterJigReturnList(this.value)" autocomplete="off">
+                        
+                        <div class="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
+                            <button type="button" onclick="clearJigReturnSelection()" id="rt_jig_clear_btn" class="hidden text-slate-400 hover:text-rose-500 bg-slate-50 hover:bg-rose-50 rounded-full p-1 transition-colors">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                            <i data-lucide="search" class="w-5 h-5 text-indigo-400 pointer-events-none group-focus-within:text-indigo-600 transition-colors"></i>
+                        </div>
+                    </div>
+                    
+                    <div id="rt_jig_dropdown" class="absolute z-50 w-full mt-2 bg-white border border-slate-100 rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.1)] max-h-64 overflow-y-auto hidden">
+                        ${renderInUseJigsDropdownList()}
+                    </div>
+                </div>
+
+                <div id="rt-jig-image-preview-container" class="md:col-span-2 hidden transition-all duration-300 bg-slate-50 rounded-2xl p-4 border border-slate-200 mt-2">
+                    <label class="block text-xs font-bold text-slate-600 mb-2 uppercase tracking-wider flex items-center gap-1.5"><i data-lucide="image" class="w-4 h-4 text-indigo-500"></i> รูปภาพ JIG ที่จะคืน</label>
+                    <div class="bg-white rounded-xl border border-slate-100 p-2 flex justify-center items-center overflow-hidden shadow-sm">
+                        <img id="rt-jig-image-preview" src="" alt="JIG Preview" class="max-h-60 object-contain rounded-lg" onerror="this.onerror=null; this.src=window.getFallbackImageUrl(document.getElementById('rt_equip_hidden').value, document.getElementById('rt_jigId').value);">
+                    </div>
+                </div>
+                
+                <div class="mt-4"><label class="block text-xs font-bold text-slate-500 mb-1.5 uppercase">ผู้เบิกเดิม</label><input type="text" id="rt_borrower" readonly class="${inputClass}"></div>
+                <div class="mt-4"><label class="block text-xs font-bold text-slate-500 mb-1.5 uppercase">จำนวน</label><input type="number" id="rt_qty" readonly class="${inputClass}"></div>
+                <div><label class="block text-xs font-bold text-slate-500 mb-1.5 uppercase">ไลน์ผลิต</label><input type="text" id="rt_line" readonly class="${inputClass}"></div>
+                <div><label class="block text-xs font-bold text-slate-500 mb-1.5 uppercase">ส่วน/ตำแหน่ง</label><input type="text" id="rt_position" readonly class="${inputClass}"></div>
+                
+                <div class="md:col-span-2 pt-6 mt-2 border-t border-slate-100">
+                    <label class="block text-xs font-bold text-indigo-700 mb-2 uppercase tracking-wider flex items-center gap-1.5"><i data-lucide="user-check" class="w-4 h-4"></i> ผู้ทำรายการคืน <span class="text-rose-500">*</span></label>
+                    <input type="text" id="rt_user" value="${userName}" required readonly class="w-full px-4 py-3 rounded-xl border border-indigo-100 bg-indigo-50/50 text-indigo-900 outline-none font-semibold cursor-not-allowed">
+                </div>
+                
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">รายละเอียดสภาพ JIG</label>
+                    <textarea id="rt_details" rows="2" placeholder="เช่น สภาพปกติ..." class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all text-sm"></textarea>
+                </div>
+            `;
+            return createOperatorForm('ฟอร์มขอคืนอุปกรณ์', 'arrow-up-to-line', 'indigo', 'form-return', 'return', fields);
+        }
+
+        // ฟอร์มแจ้งซ่อม (Update เพิ่ม วันที่แจ้งซ่อม)
+        function renderOperatorRepair() {
+            const userName = state.currentUser ? state.currentUser.name : '';
+            const today = getTodayDate();
+            const inputClass = "w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:bg-white bg-slate-50 focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none transition-all text-sm";
+            const readonlyClass = "w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-500 cursor-not-allowed outline-none transition-all text-sm";
+            const btnText = '<i data-lucide="send" class="w-5 h-5"></i> ส่งคำร้อง (รออนุมัติ)';
+            
+            const fields = `
+                <div><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">วันที่แจ้งซ่อม</label><input type="date" id="rp_date" value="${today}" required readonly class="${readonlyClass}"></div>
+                <div><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">ผู้แจ้งซ่อม</label><input type="text" id="rp_reporter" value="${userName}" required readonly class="${readonlyClass}"></div>
+                <div class="md:col-span-2"><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">อุปกรณ์แจ้งซ่อม <span class="text-rose-500">*</span></label><select id="rp_equip" required class="${inputClass}">${getEquipmentOptions()}</select></div>
+                <div><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">รหัส อุปกรณ์ <span class="text-rose-500">*</span></label><input type="text" id="rp_jigId" required class="${inputClass}"></div>
+                <div><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">ผู้ร้องขอ (User) <span class="text-rose-500">*</span></label><input type="text" id="rp_requestor" required class="${inputClass}"></div>
+                <div><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">ไลน์ผลิต <span class="text-rose-500">*</span></label><select id="rp_line" required class="${inputClass}">${getLineOptions(4)}</select></div>
+                <div><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">ส่วน/ตำแหน่ง <span class="text-rose-500">*</span></label><select id="rp_position" required class="${inputClass}">${getPositionOptions()}</select></div>
+                
+                <div class="md:col-span-2"><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">อาการเสีย / รายละเอียด <span class="text-rose-500">*</span></label><textarea id="rp_details" required rows="3" class="${inputClass}"></textarea></div>
+            `;
+            return createOperatorForm('ฟอร์มแจ้งซ่อม JIG', 'wrench', 'rose', 'form-repair', 'repair', fields, btnText);
+        }
+
+        // ฟอร์มขอสร้าง JIG เสริม (อัปเดตตาม Requirement)
+        function renderOperatorRequest() {
+            const userName = state.currentUser ? state.currentUser.name : '';
+            const todayDate = getTodayDate();
+            const inputClass = "w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:bg-white bg-slate-50 focus:ring-4 focus:ring-amber-500/10 focus:border-amber-500 outline-none transition-all text-sm";
+            const readonlyClass = "w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-500 cursor-not-allowed outline-none transition-all text-sm font-semibold";
+            const btnText = '<i data-lucide="send" class="w-5 h-5"></i> ส่งคำร้อง (รออนุมัติ)';
+
+            const fields = `
+                <div><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">วันที่ร้องขอ</label><input type="date" id="rq_date" value="${todayDate}" readonly class="${readonlyClass}"></div>
+                <div><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">แผนกร้องขอ <span class="text-rose-500">*</span></label><select id="rq_dept" required class="${inputClass}">${getDeptOptions()}</select></div>
+                
+                <div class="md:col-span-2"><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">รายการที่ต้องการสร้าง <span class="text-rose-500">*</span></label><input type="text" id="rq_item" placeholder="ระบุชื่อหรือรายละเอียดชิ้นงาน" required class="${inputClass}"></div>
+                
+                <div><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">จำนวน <span class="text-rose-500">*</span></label><input type="number" id="rq_qty" min="1" value="1" required class="${inputClass}"></div>
+                <div><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">ผู้ร้องขอ</label><input type="text" id="rq_requestor" value="${userName}" readonly class="${readonlyClass}"></div>
+
+                <div class="md:col-span-2"><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">สาเหตุที่ร้องขอ <span class="text-rose-500">*</span></label><textarea id="rq_reason" rows="2" placeholder="เหตุผลหรือวัตถุประสงค์ในการสร้าง JIG นี้" required class="${inputClass}"></textarea></div>
+
+                <div class="md:col-span-2 pt-4 mt-2 border-t border-slate-100">
+                    <h3 class="text-sm font-bold text-amber-700 mb-4 flex items-center gap-2"><i data-lucide="users" class="w-4 h-4"></i> ข้อมูลผู้รับเรื่องและผู้อนุมัติ</h3>
+                </div>
+                
+                <div><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">ผู้รับเรื่อง <span class="text-rose-500">*</span></label><select id="rq_receiver" required class="${inputClass}">${getReceiverOptions()}</select></div>
+                <div><label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">หัวหน้าแผนก (รับทราบ) <span class="text-rose-500">*</span></label><input type="text" id="rq_dept_head" placeholder="ชื่อหัวหน้าแผนกผู้ร้องขอ" required class="${inputClass}"></div>
+            `;
+            return createOperatorForm('ฟอร์มร้องขอสร้าง JIG เสริม', 'plus-square', 'amber', 'form-request', 'request', fields, btnText);
+        }
+
+        window.confirmReceiveJig = function(requestId) {
+            showModal('ยืนยันรับอุปกรณ์', `
+                <div class="text-left mt-2">
+                    <p class="text-sm text-slate-600 mb-4">กรุณาระบุข้อมูลผู้รับอุปกรณ์เมื่อชิ้นงานเสร็จสมบูรณ์</p>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">ผู้รับอุปกรณ์ <span class="text-rose-500">*</span></label>
+                    <input type="text" id="receive_user_input" value="${state.currentUser.name}" class="w-full px-4 py-2 border rounded-xl mb-4 focus:ring-2 focus:ring-emerald-500 outline-none">
+                    <label class="block text-xs font-bold text-slate-600 mb-1">วันที่รับอุปกรณ์ <span class="text-rose-500">*</span></label>
+                    <input type="date" id="receive_date_input" value="${getTodayDate()}" class="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none">
+                </div>
+            `, () => {
+                const req = state.requests.find(r => r.id === requestId);
+                if(req) {
+                    req.receiveUser = document.getElementById('receive_user_input').value;
+                    req.receiveDate = document.getElementById('receive_date_input').value;
+                    showToast('บันทึกการรับอุปกรณ์สำเร็จ', 'success');
+                    renderApp();
+                    // GAS Sync can be triggered here
+                }
+            }, 'บันทึกการรับ', 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200');
+        };
+
+        function renderOperatorHistory() {
+            let events = [];
+            state.transactions.forEach(t => {
+                if (t.typeBorrow === 'borrow' || t.timeBorrow) {
+                    events.push({
+                        id: t.id, jigId: t.jigId || '-', jigName: t.equipment || '-', qty: t.qty || 1,
+                        type: 'เบิก ' + (t.equipment || 'JIG'), user: t.userBorrow || '-', time: t.timeBorrow,
+                        approver: t.approverBorrow || '-', 
+                        status: t.statusBorrow || t.status,
+                        actionType: 'borrow' 
+                    });
+                }
+                if (t.typeReturn === 'return' || t.timeReturn) {
+                    events.push({
+                        id: t.id, jigId: t.jigId || '-', jigName: t.equipment || '-', qty: t.qty || 1,
+                        type: 'คืน ' + (t.equipment || 'JIG'), user: t.userReturn || '-', time: t.timeReturn,
+                        approver: t.approverReturn || '-',
+                        status: t.statusReturn || t.status,
+                        actionType: 'return' 
+                    });
+                }
+            });
+
+            state.repairs.forEach(r => {
+                events.push({
+                    id: r.id, jigId: r.jigId || '-', jigName: r.equipment || '-', qty: 1,
+                    type: 'แจ้งซ่อม ' + (r.equipment || 'JIG'), user: r.reporter || '-', time: r.time,
+                    approver: r.approver || '-',
+                    status: r.status,
+                    actionType: 'repair'
+                });
+            });
+
+            state.requests.forEach(r => {
+                events.push({
+                    id: r.id, jigId: r.jigId || 'N/A', jigName: r.item || '-', qty: r.qty || 1,
+                    type: 'ขอสร้าง ' + (r.item || 'JIG'), user: r.requestor || '-', time: r.requestDate || r.time,
+                    approver: r.headApprover || '-',
+                    status: r.status,
+                    actionType: 'request',
+                    receiveDate: r.receiveDate,
+                    receiveUser: r.receiveUser
+                });
+            });
+
+            events.sort((a,b) => new Date(b.time) - new Date(a.time));
+
+            const listItems = events.map(l => {
+                // เพิ่มปุ่มรับอุปกรณ์สำหรับฟอร์มร้องขอสร้าง JIG
+                let actionBtn = '';
+                if(l.actionType === 'request' && l.status === 'approved' && !l.receiveDate) {
+                    actionBtn = `<button onclick="confirmReceiveJig('${l.id}')" class="mt-4 w-full md:w-auto px-4 py-2 bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5"><i data-lucide="package-check" class="w-4 h-4"></i> ยืนยันรับอุปกรณ์ที่สร้างเสร็จ</button>`;
+                }
+
+                let receivedInfo = '';
+                if(l.actionType === 'request' && l.receiveDate) {
+                    receivedInfo = `<div class="mt-4 p-3 bg-emerald-50/50 rounded-xl border border-emerald-100 flex items-center justify-between">
+                        <div><span class="text-[10px] font-bold text-emerald-600 uppercase">ผู้รับอุปกรณ์</span><p class="text-sm font-bold text-slate-800">${l.receiveUser}</p></div>
+                        <div class="text-right"><span class="text-[10px] font-bold text-emerald-600 uppercase">วันที่รับ</span><p class="text-sm font-bold text-slate-800">${l.receiveDate}</p></div>
+                    </div>`;
+                }
+
+                return `
+                <details class="group bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden mb-3 transition-all hover:shadow-md">
+                    <summary class="flex items-center justify-between p-4 cursor-pointer hover:bg-slate-50 transition-colors list-none select-none">
+                        <div class="flex items-center gap-4 w-full md:w-auto">
+                            <div class="hidden sm:flex flex-shrink-0 w-10 h-10 rounded-full bg-slate-100 items-center justify-center text-slate-500 group-open:bg-indigo-100 group-open:text-indigo-600 transition-colors">
+                                <i data-lucide="${l.actionType === 'request' ? 'plus-square' : 'file-text'}" class="w-5 h-5"></i>
+                            </div>
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <h4 class="font-bold text-slate-800 text-sm md:text-base">${l.type}</h4>
+                                    <span class="text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">#${l.id}</span>
+                                </div>
+                                <p class="text-xs text-slate-500 flex items-center gap-1.5"><i data-lucide="clock" class="w-3.5 h-3.5"></i> ${l.time ? new Date(l.time).toLocaleString('th-TH') : '-'}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-4 sm:gap-6">
+                            <div class="hidden md:block text-right min-w-[120px]">
+                                <p class="text-[10px] font-bold text-slate-400 mb-0.5 uppercase tracking-wider">${l.actionType === 'request' ? 'รายการ' : 'รหัส JIG'}</p>
+                                <p class="text-sm font-bold text-slate-700 truncate w-32">${l.actionType === 'request' ? l.jigName : l.jigId}</p>
+                            </div>
+                            <div class="flex-shrink-0">${getStatusBadge(l.status, l.actionType)}</div>
+                            <div class="text-slate-400 group-open:rotate-180 transition-transform duration-300">
+                                <i data-lucide="chevron-down" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                    </summary>
+                    <div class="p-5 border-t border-slate-100 bg-slate-50/50 text-sm">
+                         <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
+                             <div><span class="block text-[10px] font-bold text-slate-400 mb-1 uppercase tracking-wider">ชื่อรายการ/อุปกรณ์</span><span class="font-semibold text-slate-800">${l.jigName}</span></div>
+                             <div><span class="block text-[10px] font-bold text-slate-400 mb-1 uppercase tracking-wider">ผู้ดำเนินการ</span><span class="font-semibold text-slate-800">${l.user}</span></div>
+                             <div><span class="block text-[10px] font-bold text-slate-400 mb-1 uppercase tracking-wider">จำนวน</span><span class="font-semibold text-slate-800">${l.qty}</span></div>
+                             <div><span class="block text-[10px] font-bold text-slate-400 mb-1 uppercase tracking-wider">ผู้อนุมัติ</span><span class="font-semibold text-slate-800">${l.approver}</span></div>
+                         </div>
+                         ${actionBtn}
+                         ${receivedInfo}
+                    </div>
+                </details>
+            `}).join('');
+
+            return `
+            <div class="fade-in max-w-6xl mx-auto h-full flex flex-col slide-up">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-slate-800">ประวัติการทำรายการทั้งหมดของฉัน</h2>
+                </div>
+                <div class="flex-1 overflow-y-auto pr-2 pb-6">
+                    ${events.length > 0 ? listItems : '<div class="text-center p-12 border border-slate-200 border-dashed rounded-3xl bg-white"><div class="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-300"><i data-lucide="inbox" class="w-8 h-8"></i></div><p class="text-slate-500 font-medium">ไม่มีประวัติการทำรายการ</p></div>'}
+                </div>
+            </div>`;
+        }
+
+        // --- Admin Views ---
+        function changePage(delta) { state.currentPage += delta; renderApp(); }
+        function handleSearch(query) { state.searchQuery = query; state.currentPage = 1; renderApp(); setTimeout(() => { const input = document.getElementById('search-jig-input'); if(input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); } }, 0); }
+
+        function renderAdminApprovals_Transactions() {
+            let pending = [];
+            state.transactions.forEach(t => {
+                if (t.statusBorrow === 'pending_borrow') pending.push({...t, pendingAction: 'borrow'});
+                if (t.statusReturn === 'pending_return') pending.push({...t, pendingAction: 'return'});
+            });
+
+            const trs = pending.map(tx => {
+                const isBorrow = tx.pendingAction === 'borrow';
+                const actionLabel = isBorrow ? 'ขอเบิก' : 'ขอคืน';
+                const actionColor = isBorrow ? 'bg-indigo-50 text-indigo-600 border-indigo-100' : 'bg-blue-50 text-blue-600 border-blue-100';
+                const activeUser = isBorrow ? tx.userBorrow : tx.userReturn;
+                const activePos = isBorrow ? tx.positionBorrow : tx.positionReturn;
+
+                return `
+                <tr class="border-b border-slate-50 hover:bg-slate-50 transition-colors">
+                    <td class="py-4 px-5"><span class="px-3 py-1 rounded-full ${actionColor} border text-[11px] font-bold uppercase tracking-wider">${actionLabel}</span></td>
+                    <td class="py-4 px-5 font-bold text-slate-800">${tx.equipment || '-'} <br><span class="text-xs text-slate-400 font-medium">${tx.jigId}</span></td>
+                    <td class="py-4 px-5 text-sm font-semibold text-slate-700">${activeUser} <span class="text-xs text-slate-400 font-normal">(${activePos || '-'})</span></td>
+                    <td class="py-4 px-5 text-slate-500 text-xs">ไลน์: <span class="font-semibold text-slate-700">${tx.line || '-'}</span></td>
+                    <td class="py-4 px-5 text-right">
+                        <div class="flex gap-2 justify-end">
+                            <button onclick="adminAction('${tx.id}', true, 'transaction', '${tx.pendingAction}')" class="px-3 py-2 bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white rounded-xl transition-colors text-xs font-bold flex items-center gap-1.5"><i data-lucide="check" class="w-3.5 h-3.5"></i> อนุมัติ</button>
+                            <button onclick="adminAction('${tx.id}', false, 'transaction', '${tx.pendingAction}')" class="px-3 py-2 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white rounded-xl transition-colors text-xs font-bold flex items-center gap-1.5"><i data-lucide="x" class="w-3.5 h-3.5"></i> ปฏิเสธ</button>
+                        </div>
+                    </td>
+                </tr>
+            `}).join('');
+
+            return `
+            <div class="fade-in flex flex-col h-full slide-up">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-slate-800">รายการรออนุมัติ เบิก-คืน</h2>
+                    ${pending.length > 0 ? `<button onclick="approveAll('transaction')" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition-all shadow-lg shadow-emerald-200 text-sm font-bold flex items-center gap-2 hover:-translate-y-0.5"><i data-lucide="check-check" class="w-4 h-4"></i> อนุมัติทั้งหมด (${pending.length})</button>` : ''}
+                </div>
+                <div class="bg-white rounded-[2rem] shadow-xl shadow-slate-200/40 border border-slate-100 overflow-hidden">
+                    <table class="w-full text-left whitespace-nowrap">
+                        <thead class="bg-slate-50/80 text-slate-500 font-bold text-[11px] uppercase tracking-wider border-b border-slate-100">
+                            <tr><th class="py-4 px-5">ประเภท</th><th class="py-4 px-5">อุปกรณ์ (รหัส)</th><th class="py-4 px-5">ผู้ทำรายการ</th><th class="py-4 px-5">รายละเอียด</th><th class="py-4 px-5 text-right">จัดการ</th></tr>
+                        </thead>
+                        <tbody>${pending.length > 0 ? trs : '<tr><td colspan="5" class="py-16 text-center"><div class="flex flex-col items-center justify-center text-slate-400"><i data-lucide="check-circle" class="w-10 h-10 mb-3 text-slate-200"></i><p class="font-medium">ไม่มีรายการรออนุมัติ</p></div></td></tr>'}</tbody>
+                    </table>
+                </div>
+            </div>`;
+        }
+
+        function renderAdminApprovals_Repairs() {
+            let pending = state.repairs.filter(r => r.status === 'pending');
+
+            const trs = pending.map(rp => {
+                return `
+                <tr class="border-b border-slate-50 hover:bg-slate-50 transition-colors">
+                    <td class="py-4 px-5 font-bold text-slate-800">${rp.equipment || '-'} <br><span class="text-xs text-slate-400 font-medium">${rp.jigId}</span></td>
+                    <td class="py-4 px-5 text-sm font-semibold text-slate-700">${rp.reporter} <br><span class="text-xs text-slate-400 font-normal">ร้องขอโดย: ${rp.requestor || '-'}</span></td>
+                    <td class="py-4 px-5 text-slate-500 text-xs">ไลน์: <span class="font-semibold text-slate-700">${rp.line || '-'}</span><br>ตำแหน่ง: <span class="font-semibold text-slate-700">${rp.position || '-'}</span></td>
+                    <td class="py-4 px-5 text-slate-600 text-xs whitespace-normal max-w-xs">${rp.details || '-'}</td>
+                    <td class="py-4 px-5 text-right">
+                        <div class="flex gap-2 justify-end">
+                            <button onclick="adminAction('${rp.id}', true, 'repair')" class="px-3 py-2 bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white rounded-xl transition-colors text-xs font-bold flex items-center gap-1.5"><i data-lucide="check" class="w-3.5 h-3.5"></i> อนุมัติ</button>
+                            <button onclick="adminAction('${rp.id}', false, 'repair')" class="px-3 py-2 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white rounded-xl transition-colors text-xs font-bold flex items-center gap-1.5"><i data-lucide="x" class="w-3.5 h-3.5"></i> ปฏิเสธ</button>
+                        </div>
+                    </td>
+                </tr>
+            `}).join('');
+
+            return `
+            <div class="fade-in flex flex-col h-full slide-up">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-slate-800">รายการรออนุมัติ แจ้งซ่อม</h2>
+                    ${pending.length > 0 ? `<button onclick="approveAll('repair')" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition-all shadow-lg shadow-emerald-200 text-sm font-bold flex items-center gap-2 hover:-translate-y-0.5"><i data-lucide="check-check" class="w-4 h-4"></i> อนุมัติทั้งหมด (${pending.length})</button>` : ''}
+                </div>
+                <div class="bg-white rounded-[2rem] shadow-xl shadow-slate-200/40 border border-slate-100 overflow-hidden">
+                    <table class="w-full text-left whitespace-nowrap">
+                        <thead class="bg-rose-50 text-rose-600 font-bold text-[11px] uppercase tracking-wider border-b border-rose-100">
+                            <tr><th class="py-4 px-5">อุปกรณ์ (รหัส)</th><th class="py-4 px-5">ผู้แจ้งซ่อม</th><th class="py-4 px-5">พื้นที่ปฏิบัติงาน</th><th class="py-4 px-5">อาการเสีย</th><th class="py-4 px-5 text-right">จัดการ</th></tr>
+                        </thead>
+                        <tbody>${pending.length > 0 ? trs : '<tr><td colspan="5" class="py-16 text-center"><div class="flex flex-col items-center justify-center text-slate-400"><i data-lucide="check-circle" class="w-10 h-10 mb-3 text-slate-200"></i><p class="font-medium">ไม่มีรายการรออนุมัติแจ้งซ่อม</p></div></td></tr>'}</tbody>
+                    </table>
+                </div>
+            </div>`;
+        }
+
+        function renderAdminApprovals_Requests() {
+            let pending = state.requests.filter(r => r.status === 'pending');
+
+            const trs = pending.map(rq => {
+                return `
+                <tr class="border-b border-slate-50 hover:bg-slate-50 transition-colors">
+                    <td class="py-4 px-5 font-bold text-slate-800">${rq.item || '-'} <br><span class="text-xs text-amber-600 font-bold bg-amber-50 px-2 py-0.5 rounded-md border border-amber-100 mt-1 inline-block">ผู้รับเรื่อง: ${rq.receiver || '-'}</span></td>
+                    <td class="py-4 px-5 text-sm font-semibold text-slate-700">${rq.qty || 1} ชิ้น</td>
+                    <td class="py-4 px-5 text-sm font-semibold text-slate-700">${rq.requestor} <br><span class="text-xs text-slate-400 font-normal">แผนก: ${rq.dept || '-'}</span></td>
+                    <td class="py-4 px-5 text-slate-600 text-xs whitespace-normal max-w-xs">${rq.reason || '-'}</td>
+                    <td class="py-4 px-5 text-right">
+                        <div class="flex gap-2 justify-end">
+                            <button onclick="adminAction('${rq.id}', true, 'request')" class="px-3 py-2 bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white rounded-xl transition-colors text-xs font-bold flex items-center gap-1.5"><i data-lucide="check" class="w-3.5 h-3.5"></i> พิจารณาอนุมัติ</button>
+                            <button onclick="adminAction('${rq.id}', false, 'request')" class="px-3 py-2 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white rounded-xl transition-colors text-xs font-bold flex items-center gap-1.5"><i data-lucide="x" class="w-3.5 h-3.5"></i> ปฏิเสธ</button>
+                        </div>
+                    </td>
+                </tr>
+            `}).join('');
+
+            return `
+            <div class="fade-in flex flex-col h-full slide-up">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-slate-800">รายการรออนุมัติ สร้าง JIG เสริม</h2>
+                    ${pending.length > 0 ? `<button onclick="approveAll('request')" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition-all shadow-lg shadow-emerald-200 text-sm font-bold flex items-center gap-2 hover:-translate-y-0.5"><i data-lucide="check-check" class="w-4 h-4"></i> อนุมัติเบื้องต้นทั้งหมด (${pending.length})</button>` : ''}
+                </div>
+                <div class="bg-white rounded-[2rem] shadow-xl shadow-slate-200/40 border border-slate-100 overflow-hidden">
+                    <table class="w-full text-left whitespace-nowrap">
+                        <thead class="bg-amber-50 text-amber-700 font-bold text-[11px] uppercase tracking-wider border-b border-amber-100">
+                            <tr><th class="py-4 px-5">รายการที่ขอสร้าง</th><th class="py-4 px-5">จำนวน</th><th class="py-4 px-5">ผู้ร้องขอ</th><th class="py-4 px-5">สาเหตุที่ร้องขอ</th><th class="py-4 px-5 text-right">จัดการ</th></tr>
+                        </thead>
+                        <tbody>${pending.length > 0 ? trs : '<tr><td colspan="5" class="py-16 text-center"><div class="flex flex-col items-center justify-center text-slate-400"><i data-lucide="check-circle" class="w-10 h-10 mb-3 text-slate-200"></i><p class="font-medium">ไม่มีรายการรออนุมัติสร้าง JIG</p></div></td></tr>'}</tbody>
+                    </table>
+                </div>
+            </div>`;
+        }
+
+        function renderAdminHistoryAll() {
+            let events = [];
+            state.transactions.forEach(t => {
+                if (t.typeBorrow === 'borrow' || t.timeBorrow) {
+                    events.push({
+                        id: t.id, jigId: t.jigId || '-', type: 'เบิก ' + (t.equipment || ''),
+                        user: t.userBorrow, time: t.timeBorrow, 
+                        approver: t.approverBorrow || '-', 
+                        status: t.statusBorrow || t.status,
+                        actionType: 'borrow'
+                    });
+                }
+                if (t.typeReturn === 'return' || t.timeReturn) {
+                    events.push({
+                        id: t.id, jigId: t.jigId || '-', type: 'คืน ' + (t.equipment || ''),
+                        user: t.userReturn, time: t.timeReturn, 
+                        approver: t.approverReturn || '-', 
+                        status: t.statusReturn || t.status,
+                        actionType: 'return'
+                    });
+                }
+            });
+
+            state.repairs.forEach(r => {
+                events.push({
+                    id: r.id, jigId: r.jigId || '-', type: 'แจ้งซ่อม ' + (r.equipment || ''),
+                    user: r.reporter, time: r.time, 
+                    approver: r.approver || '-', 
+                    status: r.status,
+                    actionType: 'repair'
+                });
+            });
+
+            state.requests.forEach(r => {
+                events.push({
+                    id: r.id, jigId: 'N/A', type: 'ขอสร้าง ' + (r.item || ''),
+                    user: r.requestor, time: r.requestDate || r.time, 
+                    approver: r.approver || r.headApprover || '-', 
+                    status: r.status,
+                    actionType: 'request'
+                });
+            });
+
+            events.sort((a,b) => new Date(b.time) - new Date(a.time));
+
+            const trs = events.map(l => `
+                <tr class="border-b border-slate-50 hover:bg-slate-50/80">
+                    <td class="py-4 px-5 font-bold text-slate-700">${l.jigId}</td>
+                    <td class="py-4 px-5 text-sm font-medium text-slate-600">${l.type}</td>
+                    <td class="py-4 px-5 text-sm text-slate-600">${l.user}</td>
+                    <td class="py-4 px-5 text-xs text-slate-500">${l.time ? new Date(l.time).toLocaleString('th-TH') : '-'}</td>
+                    <td class="py-4 px-5 text-sm text-slate-600">${l.approver}</td>
+                    <td class="py-4 px-5">${getStatusBadge(l.status, l.actionType)}</td>
+                </tr>
+            `).join('');
+            
+            return `<div class="fade-in flex flex-col h-full slide-up">
+                <h2 class="text-2xl font-bold text-slate-800 mb-6">ประวัติระบบทั้งหมด</h2>
+                <div class="bg-white rounded-[2rem] shadow-xl shadow-slate-200/40 border border-slate-100 overflow-hidden">
+                    <table class="w-full text-left whitespace-nowrap">
+                        <thead class="bg-slate-50/80 text-slate-500 font-bold text-[11px] uppercase tracking-wider border-b border-slate-100">
+                            <tr><th class="py-4 px-5">รหัส JIG</th><th class="py-4 px-5">รายการ</th><th class="py-4 px-5">ผู้ทำรายการ</th><th class="py-4 px-5">เวลา</th><th class="py-4 px-5">ผู้อนุมัติ</th><th class="py-4 px-5">สถานะ</th></tr>
+                        </thead>
+                        <tbody>${events.length > 0 ? trs : '<tr><td colspan="6" class="py-12 text-center text-slate-400">ยังไม่มีประวัติ</td></tr>'}</tbody>
+                    </table>
+                </div>
+            </div>`;
+        }
+
+        // --- Admin Action Logic ---
+        function adminAction(id, isApprove, category, specificAction) {
+            const actionText = isApprove ? 'อนุมัติ' : 'ปฏิเสธ';
+            
+            // เพิ่ม Logic พิเศษสำหรับ Modal อนุมัติการสร้าง JIG เสริม
+            if (category === 'request') {
+                const today = getTodayDate();
+                const modalContent = isApprove ? `
+                    <div class="text-left space-y-4">
+                        <div class="p-3 bg-emerald-50 rounded-xl border border-emerald-100 text-sm text-emerald-700 mb-2">ระบุรายละเอียดสำหรับการดำเนินการสร้าง JIG</div>
+                        <div><label class="block text-xs font-bold text-slate-600 mb-1">วันที่ได้รับเอกสาร <span class="text-rose-500">*</span></label><input type="date" id="mod_doc_date" value="${today}" class="w-full px-3 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-emerald-500"></div>
+                        <div><label class="block text-xs font-bold text-slate-600 mb-1">วันที่สามารถส่งงาน <span class="text-rose-500">*</span></label><input type="date" id="mod_del_date" class="w-full px-3 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-emerald-500"></div>
+                        <div><label class="block text-xs font-bold text-slate-600 mb-1">ผู้อนุมัติ (หัวหน้า) <span class="text-rose-500">*</span></label><input type="text" id="mod_head_appr" placeholder="ชื่อผู้จัดการ/หัวหน้าที่อนุมัติงานนี้" class="w-full px-3 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-emerald-500"></div>
+                    </div>
+                ` : `
+                    <div class="text-left space-y-4">
+                        <div class="p-3 bg-rose-50 rounded-xl border border-rose-100 text-sm text-rose-700 mb-2">ระบุเหตุผลที่ไม่อนุมัติคำร้องนี้</div>
+                        <div><label class="block text-xs font-bold text-slate-600 mb-1">สาเหตุที่ไม่อนุมัติ <span class="text-rose-500">*</span></label><textarea id="mod_reject_reason" rows="3" class="w-full px-3 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-rose-500" placeholder="อธิบายเหตุผล..."></textarea></div>
+                    </div>
+                `;
+
+                showModal(`ยืนยันการ${actionText}ขอสร้าง JIG`, modalContent, () => {
+                    const rq = state.requests.find(r => r.id === id);
+                    if(rq) {
+                        rq.status = isApprove ? 'approved' : 'rejected';
+                        rq.approver = state.currentUser.name;
+                        
+                        if(isApprove) {
+                            rq.docReceivedDate = document.getElementById('mod_doc_date')?.value || '';
+                            rq.deliveryDate = document.getElementById('mod_del_date')?.value || '';
+                            rq.headApprover = document.getElementById('mod_head_appr')?.value || '';
+                        } else {
+                            rq.rejectReason = document.getElementById('mod_reject_reason')?.value || '';
+                        }
+                    }
+                    showToast(`ดำเนินการ${actionText}สำเร็จ`, isApprove ? 'success' : 'error');
+                    closeModal();
+                    renderApp(); 
+                    
+                    // Send to GAS
+                    sendDataToGAS('handleAdminAction', { 
+                        category: category, id: id, isApprove: isApprove, approverName: state.currentUser.name,
+                        docReceivedDate: rq.docReceivedDate, deliveryDate: rq.deliveryDate, headApprover: rq.headApprover, rejectReason: rq.rejectReason
+                    }).catch(()=>console.log('Mock sync'));
+                }, actionText, isApprove ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200' : 'bg-rose-600 hover:bg-rose-700 shadow-rose-200');
+                
+                return; // จบการทำงานของ request ให้ Modal พิเศษจัดการแทน
+            }
+
+            // Modal ปกติสำหรับรายการอื่นๆ
+            showModal(`ยืนยันการ${actionText}`, `คุณต้องการ${actionText}รายการรหัส ${id} ใช่หรือไม่?`, () => {
+                if (category === 'transaction') {
+                    const tx = state.transactions.find(t => t.id === id);
+                    if(tx) {
+                        if (specificAction === 'return' || tx.statusReturn === 'pending_return') {
+                            tx.statusReturn = isApprove ? 'approved_return' : 'rejected_return';
+                            tx.approverReturn = state.currentUser.name;
+                            const jig = state.jigs.find(j => j.id === tx.jigId && j.name === tx.equipment);
+                            if(jig && isApprove) jig.status = 'available';
+                        } else if (specificAction === 'borrow' || tx.statusBorrow === 'pending_borrow') {
+                            tx.statusBorrow = isApprove ? 'approved_borrow' : 'rejected_borrow';
+                            tx.approverBorrow = state.currentUser.name;
+                            const jig = state.jigs.find(j => j.id === tx.jigId && j.name === tx.equipment);
+                            if(jig && isApprove) jig.status = 'in-use';
+                        }
+                    }
+                } else if (category === 'repair') {
+                    const rp = state.repairs.find(r => r.id === id);
+                    if(rp) {
+                        rp.status = isApprove ? 'approved' : 'rejected';
+                        rp.approver = state.currentUser.name;
+                        if(isApprove) {
+                            const jig = state.jigs.find(j => j.id === rp.jigId && j.name === rp.equipment);
+                            if(jig) jig.status = 'maintenance';
+                        }
+                    }
+                }
+
+                showToast(`ดำเนินการ${actionText}สำเร็จ`, isApprove ? 'success' : 'error');
+                closeModal();
+                renderApp(); 
+
+                sendDataToGAS('handleAdminAction', { 
+                    category: category, 
+                    id: id, 
+                    isApprove: isApprove,
+                    approverName: state.currentUser.name 
+                }).catch(()=>console.log('Mock sync'));
+
+            }, actionText, isApprove ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200' : 'bg-rose-600 hover:bg-rose-700 shadow-rose-200');
+        }
+
+        function approveAll(category) {
+            let pendingItems = [];
+            let confirmMsg = '';
+
+            if (category === 'transaction') {
+                state.transactions.forEach(t => {
+                    if (t.statusBorrow === 'pending_borrow') pendingItems.push({...t, pendingAction: 'borrow'});
+                    if (t.statusReturn === 'pending_return') pendingItems.push({...t, pendingAction: 'return'});
+                });
+                confirmMsg = `คุณต้องการอนุมัติรายการ เบิก-คืน ที่รออยู่ทั้งหมด ${pendingItems.length} รายการ ใช่หรือไม่?`;
+            } else if (category === 'repair') {
+                pendingItems = state.repairs.filter(r => r.status === 'pending');
+                confirmMsg = `คุณต้องการอนุมัติรายการ แจ้งซ่อม ที่รออยู่ทั้งหมด ${pendingItems.length} รายการ ใช่หรือไม่?`;
+            } else if (category === 'request') {
+                pendingItems = state.requests.filter(r => r.status === 'pending');
+                confirmMsg = `คุณต้องการอนุมัติรายการ ขอสร้าง JIG ที่รออยู่ทั้งหมด ${pendingItems.length} รายการ (ระบบจะใช้วันที่รับเอกสาร/ส่งมอบ เป็นวันปัจจุบันทั้งหมด) ใช่หรือไม่?`;
+            }
+
+            if (!pendingItems.length) return;
+            
+            showModal(`ยืนยันอนุมัติทั้งหมด`, confirmMsg, () => {
+                pendingItems.forEach(item => {
+                    
+                    if (category === 'transaction') {
+                        const originalTx = state.transactions.find(t => t.id === item.id);
+                        if (item.pendingAction === 'borrow') {
+                            originalTx.statusBorrow = 'approved_borrow';
+                            originalTx.approverBorrow = state.currentUser.name;
+                            const jig = state.jigs.find(j => j.id === item.jigId && j.name === item.equipment);
+                            if(jig) jig.status = 'in-use';
+                        } else if (item.pendingAction === 'return') {
+                            originalTx.statusReturn = 'approved_return';
+                            originalTx.approverReturn = state.currentUser.name;
+                            const jig = state.jigs.find(j => j.id === item.jigId && j.name === item.equipment);
+                            if(jig) jig.status = 'available';
+                        }
+                    } else if (category === 'repair') {
+                        const originalRp = state.repairs.find(r => r.id === item.id);
+                        if(originalRp) {
+                            originalRp.status = 'approved';
+                            originalRp.approver = state.currentUser.name;
+                            const jig = state.jigs.find(j => j.id === item.jigId && j.name === item.equipment);
+                            if(jig) jig.status = 'maintenance';
+                        }
+                    } else if (category === 'request') {
+                        const originalRq = state.requests.find(r => r.id === item.id);
+                        if(originalRq) {
+                            originalRq.status = 'approved';
+                            originalRq.approver = state.currentUser.name;
+                            originalRq.docReceivedDate = getTodayDate();
+                            originalRq.deliveryDate = getTodayDate();
+                            originalRq.headApprover = state.currentUser.name;
+                        }
+                    }
+                    
+                    sendDataToGAS('handleAdminAction', { 
+                        category: category, 
+                        id: item.id, 
+                        isApprove: true,
+                        approverName: state.currentUser.name
+                    }).catch(()=>console.log('Mock sync'));
+                });
+                
+                showToast(`อนุมัติทั้งหมดสำเร็จ`, 'success');
+                closeModal();
+                renderApp();
+            }, 'อนุมัติทั้งหมด', 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200');
+        }
+        
+        function renderJigManagement() { 
+            let filtered = state.jigs.filter(j => j.name.toLowerCase().includes(state.searchQuery.toLowerCase()) || j.id.toLowerCase().includes(state.searchQuery.toLowerCase()));
+            const totalPages = Math.ceil(filtered.length / state.itemsPerPage);
+            const startIndex = (state.currentPage - 1) * state.itemsPerPage;
+            const paginatedJigs = filtered.slice(startIndex, startIndex + state.itemsPerPage);
+
+            const getStatusBadgeLocal = (status) => {
+                const badges = {
+                    'available': '<span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200/60 text-xs font-semibold">พร้อมใช้งาน</span>',
+                    'in-use': '<span class="px-3 py-1 rounded-full bg-amber-50 text-amber-600 border border-amber-200/60 text-xs font-semibold">ถูกใช้งาน</span>',
+                    'maintenance': '<span class="px-3 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200/60 text-xs font-semibold">รอซ่อม</span>'
+                };
+                return badges[status] || status;
+            };
+
+            const trs = paginatedJigs.map(j => `
+                <tr class="border-b border-slate-50 hover:bg-slate-50/80 transition-colors group">
+                    <td class="py-4 px-5 font-bold text-slate-800 group-hover:text-indigo-600 transition-colors">${j.id}</td>
+                    <td class="py-4 px-5 text-slate-600 font-medium">${j.name}</td>
+                    <td class="py-4 px-5">${getStatusBadgeLocal(j.status)}</td>
+                    <td class="py-4 px-5 text-slate-500 text-sm">${j.location}</td>
+                    <td class="py-4 px-5 text-right">
+                        <button class="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all"><i data-lucide="edit" class="w-4 h-4"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+
+            return `
+                <div class="fade-in flex flex-col h-full slide-up">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                        <h2 class="text-2xl font-bold text-slate-800">จัดการคลัง JIG</h2>
+                        <button class="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-200 font-medium hover:-translate-y-0.5"><i data-lucide="plus" class="w-4 h-4"></i> เพิ่ม JIG ใหม่</button>
+                    </div>
+                    <div class="bg-white rounded-[2rem] shadow-xl shadow-slate-200/40 border border-slate-100 flex-1 flex flex-col overflow-hidden">
+                        <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                            <div class="relative w-full max-w-sm">
+                                <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
+                                <input type="text" id="search-jig-input" placeholder="ค้นหารหัส หรือ ชื่อ JIG..." value="${state.searchQuery}" oninput="handleSearch(this.value)" class="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all text-sm shadow-sm">
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto flex-1">
+                            <table class="w-full text-left whitespace-nowrap">
+                                <thead class="bg-slate-50/80 text-slate-500 font-bold text-[11px] uppercase tracking-wider border-b border-slate-100">
+                                    <tr><th class="py-4 px-5 w-32">รหัส JIG</th><th class="py-4 px-5">ชื่ออุปกรณ์</th><th class="py-4 px-5 w-32">สถานะ</th><th class="py-4 px-5 w-40">สถานที่จัดเก็บ</th><th class="py-4 px-5 w-24 text-right">จัดการ</th></tr>
+                                </thead>
+                                <tbody>${paginatedJigs.length > 0 ? trs : '<tr><td colspan="5" class="py-12 text-center text-slate-400 font-medium">ไม่พบข้อมูล</td></tr>'}</tbody>
+                            </table>
+                        </div>
+                        <div class="p-4 border-t border-slate-100 flex items-center justify-between bg-slate-50/50">
+                            <p class="text-xs font-bold text-slate-500">แสดง ${filtered.length > 0 ? startIndex + 1 : 0}-${Math.min(startIndex + state.itemsPerPage, filtered.length)} จาก ${filtered.length}</p>
+                            <div class="flex items-center gap-2">
+                                <button onclick="changePage(-1)" ${state.currentPage === 1 ? 'disabled' : ''} class="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                                <span class="px-3 text-sm font-bold text-slate-700">${state.currentPage} / ${totalPages || 1}</span>
+                                <button onclick="changePage(1)" ${state.currentPage >= totalPages ? 'disabled' : ''} class="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- Controller ---
+        function changeView(view) {
+            if (state.currentView === view) return; 
+            state.currentView = view; 
+            state.currentPage = 1; 
+            renderApp();
+        }
+
+        async function refreshData() {
+            state.isDataLoaded = false;
+            await renderApp();
+        }
+
+        async function processForm(event, actionType) {
+            event.preventDefault();
+            
+            const submitBtn = event.target.querySelector('button[type="submit"]');
+            const originalBtnHtml = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = `<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i> กำลังดำเนินการ...`;
+            submitBtn.classList.add('opacity-80', 'cursor-not-allowed');
+            lucide.createIcons({ root: submitBtn });
+
+            function resetBtn() {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalBtnHtml;
+                submitBtn.classList.remove('opacity-80', 'cursor-not-allowed');
+                lucide.createIcons({ root: submitBtn });
+            }
+
+            let payload = { actionType };
+            const timestamp = new Date().toISOString();
+
+            if (actionType === 'borrow') {
+                payload.equipment = document.getElementById('b_equip').value;
+                payload.jigId = document.getElementById('b_jigId').value.trim();
+                payload.qty = document.getElementById('b_qty').value;
+                payload.user = document.getElementById('b_user').value;
+                payload.line = document.getElementById('b_line').value;
+                payload.position = document.getElementById('b_position').value;
+                payload.reason = document.getElementById('b_reason').value;
+                const detailsInput = document.getElementById('b_details');
+                payload.details = detailsInput ? detailsInput.value : '';
+                
+                const safeJigId = payload.jigId.toLowerCase();
+                const safeEquipment = payload.equipment.toLowerCase();
+                
+                const pendingOrInUse = state.transactions.find(t => {
+                    const isSameJigId = String(t.jigId).trim().toLowerCase() === safeJigId;
+                    const isSameEquipment = String(t.equipment).trim().toLowerCase() === safeEquipment;
+                    const isSameJig = isSameJigId && isSameEquipment;
+
+                    const isPendingBorrow = t.statusBorrow === 'pending_borrow';
+                    const isPendingReturn = t.statusReturn === 'pending_return';
+                    const isApprovedBorrowButNotReturned = t.statusBorrow === 'approved_borrow' && String(t.statusReturn).trim().toLowerCase() !== 'approved_return';
+                    
+                    return isSameJig && (isPendingBorrow || isPendingReturn || isApprovedBorrowButNotReturned);
+                });
+
+                if (pendingOrInUse) {
+                    if (pendingOrInUse.statusReturn === 'pending_return') showToast('❌ ไม่สามารถเบิกได้: JIG นี้ทำเรื่องคืนแล้ว แต่ "รอแอดมินอนุมัติ"', 'error');
+                    else if (pendingOrInUse.statusBorrow === 'pending_borrow') showToast('❌ ไม่สามารถเบิกได้: JIG นี้ทำเรื่องเบิกไปแล้ว และ "กำลังรอแอดมินอนุมัติ"', 'error');
+                    else showToast('❌ ไม่สามารถเบิกได้: JIG นี้อยู่ระหว่างการใช้งาน (ยังไม่ได้ทำเรื่องคืน)', 'error');
+                    resetBtn();
+                    return;
+                }
+
+                const jigInfo = state.jigs.find(j => String(j.id).trim().toLowerCase() === safeJigId && String(j.name).trim().toLowerCase() === safeEquipment);
+                if (jigInfo) {
+                    const currentStatus = String(jigInfo.status || '').trim().toLowerCase();
+                    if (currentStatus !== 'available' && currentStatus !== '') {
+                        const statusTH = currentStatus === 'in-use' ? 'กำลังถูกใช้งาน' : currentStatus === 'maintenance' ? 'ส่งซ่อม/ติดขัด' : 'ไม่พร้อมใช้งาน';
+                        showToast(`❌ ไม่สามารถเบิกได้: สถานะของ JIG ในคลังคือ "${statusTH}"`, 'error');
+                        resetBtn();
+                        return;
+                    }
+                }
+
+                const newTx = { 
+                    id: 'TX-' + Math.floor(Math.random()*10000), statusBorrow: 'pending_borrow', statusReturn: '',
+                    approverBorrow: '-', approverReturn: '-', status: 'pending_borrow', typeBorrow: 'borrow',
+                    timeBorrow: timestamp, userBorrow: payload.user, positionBorrow: payload.position,
+                    equipment: payload.equipment, jigId: payload.jigId, qty: payload.qty, line: payload.line, reason: payload.reason, details: payload.details
+                };
+                state.transactions.unshift(newTx);
+
+            } else if(actionType === 'return') {
+                const selectedId = document.getElementById('rt_jigId').value;
+                if(!selectedId) {
+                    showToast('กรุณาเลือก JIG ที่ต้องการคืน', 'error');
+                    resetBtn(); return; 
+                }
+                payload.equipment = document.getElementById('rt_equip_hidden').value;
+                payload.jigId = selectedId;
+                payload.user = document.getElementById('rt_user').value;
+                const detailsInput = document.getElementById('rt_details');
+                payload.details = detailsInput ? detailsInput.value : '';
+
+                const existingTx = state.transactions.find(t => t.jigId === payload.jigId && t.statusBorrow === 'approved_borrow');
+                if(existingTx) {
+                    existingTx.typeReturn = 'return';
+                    existingTx.timeReturn = timestamp;
+                    existingTx.userReturn = payload.user;
+                    existingTx.statusReturn = 'pending_return';
+                    existingTx.status = 'pending_return'; 
+                }
+            } else if (actionType === 'repair') {
+                payload.repairDate = document.getElementById('rp_date').value; // ใหม่
+                payload.equipment = document.getElementById('rp_equip').value;
+                payload.jigId = document.getElementById('rp_jigId').value.trim();
+                payload.reporter = document.getElementById('rp_reporter').value;
+                payload.requestor = document.getElementById('rp_requestor').value;
+                payload.line = document.getElementById('rp_line').value;
+                payload.position = document.getElementById('rp_position').value;
+                payload.details = document.getElementById('rp_details').value;
+
+                const newRp = {
+                    id: 'REP-' + Math.floor(Math.random()*10000),
+                    equipment: payload.equipment, jigId: payload.jigId, reporter: payload.reporter, requestor: payload.requestor,
+                    line: payload.line, position: payload.position, details: payload.details, time: timestamp, repairDate: payload.repairDate, status: 'pending', approver: '-'
+                };
+                state.repairs.unshift(newRp);
+
+            } else if (actionType === 'request') {
+                payload.requestDate = document.getElementById('rq_date').value; // ใหม่
+                payload.dept = document.getElementById('rq_dept').value;
+                payload.item = document.getElementById('rq_item').value;
+                payload.qty = document.getElementById('rq_qty').value;
+                payload.requestor = document.getElementById('rq_requestor').value;
+                payload.reason = document.getElementById('rq_reason').value;
+                payload.receiver = document.getElementById('rq_receiver').value; // ใหม่
+                payload.deptHead = document.getElementById('rq_dept_head').value; // ใหม่
+
+                const newRq = {
+                    id: 'REQ-' + Math.floor(Math.random()*10000),
+                    requestDate: payload.requestDate, dept: payload.dept, item: payload.item, qty: payload.qty, 
+                    requestor: payload.requestor, reason: payload.reason, receiver: payload.receiver, deptHead: payload.deptHead, 
+                    time: timestamp, status: 'pending', approver: '-'
+                };
+                state.requests.unshift(newRq);
+            }
+
+            try {
+                const res = await sendDataToGAS('submitForm', { payload });
+                
+                if (res && res.status === 'error') {
+                     showToast(res.message || 'เกิดข้อผิดพลาดจากเซิร์ฟเวอร์', 'error');
+                     resetBtn();
+                     
+                     if (actionType === 'borrow') state.transactions.shift();
+                     else if (actionType === 'return') {
+                         const existingTx = state.transactions.find(t => t.jigId === payload.jigId && t.statusBorrow === 'approved_borrow');
+                         if(existingTx) {
+                             existingTx.typeReturn = ''; existingTx.timeReturn = '';
+                             existingTx.userReturn = ''; existingTx.statusReturn = '';
+                             existingTx.status = 'approved_borrow'; 
+                         }
+                     } else if (actionType === 'repair') state.repairs.shift();
+                     else if (actionType === 'request') state.requests.shift();
+                     return;
+                }
+                
+                event.target.reset();
+                if(actionType === 'return') window.clearJigReturnSelection(false);
+
+                if(actionType === 'repair' || actionType === 'request') showToast('ส่งคำร้องสำเร็จ ระบบกำลังรอการอนุมัติ', 'success');
+                else {
+                    changeView('ophistory'); 
+                    showToast('ส่งคำร้องสำเร็จ ระบบกำลังรอการอนุมัติ', 'success');
+                }
+                
+            } catch (err) {
+                console.error(err);
+                event.target.reset();
+                if(actionType === 'return') window.clearJigReturnSelection(false);
+                
+                if(actionType === 'repair' || actionType === 'request') showToast('ส่งคำร้องสำเร็จ (แจ้งเตือน: ไม่สามารถเชื่อมต่อฐานข้อมูลได้)', 'info');
+                else {
+                    changeView('ophistory'); 
+                    showToast('ส่งคำร้องสำเร็จ (แจ้งเตือน: ไม่สามารถเชื่อมต่อฐานข้อมูลได้)', 'info');
+                }
+            }
+            
+            resetBtn();
+        }
+
+        async function renderApp() {
+            const app = document.getElementById('app');
+            if (!state.currentUser) { app.innerHTML = renderLogin(); lucide.createIcons(); return; }
+            if (!state.isDataLoaded) {
+                app.innerHTML = `<div class="flex flex-col items-center justify-center min-h-screen bg-slate-50"><div class="animate-spin text-indigo-600 mb-4"><i data-lucide="loader-2" class="w-12 h-12"></i></div></div>`;
+                lucide.createIcons();
+                await loadDataFromServer();
+            }
+
+            const isAdmin = state.currentUser.role === 'admin';
+            let appLayout = document.getElementById('app-layout');
+            if (!appLayout) { app.innerHTML = renderBaseLayout(state.currentUser.role); lucide.createIcons(); }
+
+            const sidebarContainer = document.getElementById('sidebar-menu-container');
+            if (sidebarContainer) {
+                sidebarContainer.innerHTML = `<div class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4 px-4">เมนูหลัก</div>${getSidebarMenuHTML(state.currentUser.role)}`;
+                lucide.createIcons({ root: sidebarContainer });
+            }
+
+            let contentHTML = '';
+            if (isAdmin) {
+                if(state.currentView === 'dashboard') contentHTML = renderDashboard();
+                else if(state.currentView === 'jigs') contentHTML = renderJigManagement();
+                else if(state.currentView === 'ap_transactions') contentHTML = renderAdminApprovals_Transactions();
+                else if(state.currentView === 'ap_repairs') contentHTML = renderAdminApprovals_Repairs();
+                else if(state.currentView === 'ap_requests') contentHTML = renderAdminApprovals_Requests();
+                else if(state.currentView === 'history') contentHTML = renderAdminHistoryAll();
+                else contentHTML = renderDashboard();
+            } else {
+                if (state.currentView === 'borrow') contentHTML = renderOperatorBorrow();
+                else if (state.currentView === 'return') contentHTML = renderOperatorReturn();
+                else if (state.currentView === 'repair') contentHTML = renderOperatorRepair();
+                else if (state.currentView === 'request') contentHTML = renderOperatorRequest();
+                else if (state.currentView === 'ophistory') contentHTML = renderOperatorHistory();
+                else contentHTML = renderOperatorBorrow();
+            }
+
+            const pageContent = document.getElementById('page-content');
+            if (pageContent) { 
+                pageContent.innerHTML = contentHTML; 
+                lucide.createIcons({ root: pageContent }); 
+                
+                if(state.currentView === 'borrow') setTimeout(() => window.checkAndShowJigImage(), 100);
+                if(state.currentView === 'return') setTimeout(() => window.checkAndShowReturnJigImage(), 100);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => renderApp());
+    </script>
+</body>
+</html>

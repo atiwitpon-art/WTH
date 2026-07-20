@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jig & Machine PM Management System</title>
+    
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Load Sarabun Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Sarabun', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            900: '#0c4a6e',
+                        },
+                        classicBlue: '#003399',
+                        sidebarBg: '#e5e7eb'
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        /* Custom scrollbar for better appearance */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #6caeff; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #9cc4fc; }
+        
+        .fade-in { animation: fadeIn 0.25s ease-in-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Classic Blue Link Style */
+        .classic-link {
+            color: #003399;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+        .classic-link:hover {
+            text-decoration: underline;
+        }
+        .classic-link.active {
+            color: #ef4444; 
+            font-weight: 700;
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 h-screen overflow-hidden flex font-sans">
+
+    <!-- Sidebar -->
+    <aside class="w-68 bg-sidebarBg text-gray-800 flex flex-col h-full shadow-md border-r border-gray-300 transition-all duration-300 z-20">
+        <!-- Sidebar Header: Logo & Language Selector -->
+        <div class="p-4 flex flex-col items-center border-b border-gray-300 bg-gray-200">
+            <div class="w-48 h-20 bg-white rounded-lg flex items-center justify-center mb-3 shadow-sm border border-gray-300 overflow-hidden px-2">
+                <!-- Using a visually similar SVG to represent the APTIV logo -->
+                <svg viewBox="0 0 300 100" class="w-full h-full">
+                    <!-- Lines and dots -->
+                    <path d="M 40,45 L 30,45 A 5,5 0 1,1 30,35 L 40,35" stroke="#9ca3af" stroke-width="2" fill="none"/>
+                    <circle cx="20" cy="40" r="8" fill="#ef4444" />
+                    <path d="M 20,48 L 20,70 L 40,85 L 60,85" stroke="#6b7280" stroke-width="3" fill="none"/>
+                    
+                    <path d="M 260,45 L 270,45 A 5,5 0 1,0 270,35 L 260,35" stroke="#9ca3af" stroke-width="2" fill="none"/>
+                    <circle cx="280" cy="40" r="8" fill="#ef4444" />
+                    <path d="M 280,48 L 280,70 L 260,85 L 240,85" stroke="#6b7280" stroke-width="3" fill="none"/>
+
+                    <!-- APTIV Text -->
+                    <text x="150" y="55" font-family="Arial, sans-serif" font-weight="900" font-size="44" text-anchor="middle" letter-spacing="8" fill="#000000">APTIV</text>
+                    
+                    <!-- INTERCONNECT Text -->
+                    <text x="150" y="90" font-family="Arial, sans-serif" font-weight="bold" font-size="16" text-anchor="middle" letter-spacing="3" fill="#000000">INTERCONNECT</text>
+                </svg>
+            </div>
+            
+            <h1 class="text-xs font-bold text-center text-gray-800 tracking-wide mb-3">
+                <span class="text-gray-500 font-normal" data-i18n="app_sub">Management System</span>
+            </h1>
+            
+            <!-- Flag Selector Row -->
+            <div class="flex items-center space-x-3 mb-2">
+                <button onclick="selectLanguage('th')" class="transition transform hover:scale-110 focus:outline-none" title="ภาษาไทย">
+                    <svg class="w-8 h-6 rounded shadow border border-gray-300" viewBox="0 0 900 600"><rect width="900" height="600" fill="#a51931"/><rect width="900" height="400" y="100" fill="#f4f5f8"/><rect width="900" height="200" y="200" fill="#2d2a4a"/></svg>
+                </button>
+                <button onclick="selectLanguage('en')" class="transition transform hover:scale-110 focus:outline-none" title="English">
+                    <svg class="w-8 h-6 rounded shadow border border-gray-300" viewBox="0 0 60 30"><clipPath id="s"><path d="M0,0 L60,0 L60,30 L0,30 Z"/></clipPath><g clip-path="url(#s)"><path d="M0,0 L60,30 M60,0 L0,30" stroke="#00247d" stroke-width="6"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" stroke-width="10"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#cf142b" stroke-width="6"/><path d="M30,0 L30,30 M0,15 L60,15" stroke="#fff" stroke-width="10"/><path d="M30,0 L30,30 M0,15 L60,15" stroke="#cf142b" stroke-width="6"/></g></svg>
+                </button>
+                <button onclick="selectLanguage('zh')" class="transition transform hover:scale-110 focus:outline-none" title="中文">
+                    <svg class="w-8 h-6 rounded shadow border border-gray-300" viewBox="0 0 30 20" fill="#de2910"><rect width="30" height="20"/><path d="M 5,5 L 3,4 L 4,2 L 5,5 Z M 10,2 L 8,3 L 7,1 L 10,2 Z M 12,4 L 10,4 L 10,2 L 12,4 Z M 12,7 L 10,6 L 11,4 L 12,7 Z M 10,9 L 8,8 L 9,6 L 10,9 Z" fill="#ffde00"/></svg>
+                </button>
+            </div>
+
+            <div class="w-full text-center mb-2">
+                <span class="text-xs text-gray-600 block mb-1 font-semibold" data-i18n="select_lang_title">เลือกภาษา</span>
+                <select id="sidebar-lang-select" onchange="selectLanguage(this.value)" class="w-full text-xs px-2 py-1.5 border border-gray-400 bg-white text-gray-800 rounded focus:outline-none focus:ring-1 focus:ring-brand-500">
+                    <option value="th">ภาษาไทย</option>
+                    <option value="en">English</option>
+                    <option value="zh">中文</option>
+                </select>
+            </div>
+            
+            <div class="text-[10px] text-gray-500 mt-1 flex items-center justify-center space-x-1">
+            <span data-i18n="powered_by">ขับเคลื่อนโดย</span>
+            <span class="font-bold"><span class="text-blue-500">G</span><span class="text-red-500">o</span><span class="text-yellow-500">o</span><span class="text-blue-500">g</span><span class="text-green-500">l</span><span class="text-red-500">e</span></span>
+            <span data-i18n="google_translate">แปลภาษา</span>
+        </div>
+    </div>
+
+    <nav class="flex-1 overflow-y-auto px-4 py-6 border-b border-gray-300">
+        <div class="mb-4 text-center">
+            <h2 class="text-lg font-bold text-white bg-slate-800 py-1 rounded shadow-sm">Aptiv-Apps (Thailand)</h2>
+        </div>
+
+        <ul class="space-y-2 text-left">
+            
+            <!-- Dashboard Menu (No Submenu) -->
+            <li>
+                <a href="#" onclick="showPage('dashboard')" class="classic-link active block w-full text-left px-3 py-2 bg-slate-500 text-white font-semibold hover:bg-slate-600 rounded transition-colors" data-target="dashboard">
+                    <span data-i18n="menu_dashboard">หน้าหลัก</span>
+                </a>
+            </li>
+
+            <!-- General Application Accordion -->
+            <li>
+                <button onclick="toggleSubmenu('submenu-general')" class="w-full text-left px-3 py-2 bg-slate-500 text-white font-semibold hover:bg-slate-600 rounded transition-colors flex justify-between items-center">
+                    <span data-i18n="menu_group_general">General Application</span>
+                    <i id="icon-general" class="ph ph-caret-right transition-transform"></i>
+                </button>
+                <ul id="submenu-general" class="hidden pl-4 py-2 space-y-2 text-sm bg-gray-100 rounded-b mt-1 shadow-inner">
+                    <li><a href="file:///C:/Users/ativi/OneDrive/Desktop/VS%20Code/JIG%20Management/Index.html" target="_blank" class="classic-link block">- <span data-i18n="menu_jig_borrow">เบิก-คืน จิ๊ก</span></a></li>
+                    <li><a href="file:///C:/Users/ativi/OneDrive/Desktop/VS%20Code/Rework%20request%20Mat/Rework%20request%20Mat.html" target="_blank" class="classic-link block">- <span data-i18n="menu_rework_mat">คำขอแก้ไข Mat</span></a></li>
+                </ul>
+            </li>
+
+            <!-- Technician & Engineer -->
+            <li>
+                <button onclick="toggleSubmenu('submenu-finance')" class="w-full text-left px-3 py-2 bg-slate-500 text-white font-semibold hover:bg-slate-600 rounded transition-colors flex justify-between items-center">
+                    <span data-i18n="menu_group_tech">Technician & Engineer</span>
+                    <i id="icon-finance" class="ph ph-caret-right transition-transform"></i>
+                </button>
+                <ul id="submenu-finance" class="hidden pl-4 py-2 space-y-2 text-sm bg-gray-100 rounded-b mt-1 shadow-inner">
+                    <li><a href="https://good-ivory-kgwmvqqi.edgeone.dev/" target="_blank" class="classic-link block">- <span data-i18n="menu_pm_schedule">แผนงาน PM</span></a></li>
+                </ul>
+            </li>
+
+            <!-- NPI & Production Accordion -->
+            <li>
+                <button onclick="toggleSubmenu('submenu-production')" class="w-full text-left px-3 py-2 bg-slate-500 text-white font-semibold hover:bg-slate-600 rounded transition-colors flex justify-between items-center">
+                    <span data-i18n="menu_group_npi">NPI & Production</span>
+                    <i id="icon-production" class="ph ph-caret-right transition-transform"></i>
+                </button>
+                <ul id="submenu-production" class="hidden pl-4 py-2 space-y-2 text-sm bg-gray-100 rounded-b mt-1 shadow-inner">
+                    <li><a href="http://192.168.200.7/online_WI/Display.aspx" target="_blank" class="classic-link block">- <span data-i18n="menu_online_wi">Online WI</span></a></li>
+                    <li><a href="https://net-tan-a5ubeenl.edgeone.dev/" target="_blank" class="classic-link block">- <span data-i18n="menu_ใบแจ้งขออุปกรณ์/เครื่องมือเสริมใน Line การผลิต_schedule">ใบแจ้งขออุปกรณ์/เครื่องมือเสริมใน Line การผลิต</span></a></li>                
+                </ul>
+            </li>
+            <!-- Reports Menu (No Submenu) -->
+            <li class="pt-2 border-t border-gray-300 mt-2">
+                <a href="#" onclick="showPage('reports')" class="classic-link block w-full text-left px-3 py-2 bg-slate-200 text-slate-800 font-semibold hover:bg-slate-300 rounded transition-colors" data-target="reports">
+                    <span data-i18n="menu_reports">รายงานสรุป</span>
+                </a>
+            </li>
+
+        </ul>
+    </nav>
+</aside>
+
+    <!-- Main Content Area -->
+    <main id="main-content" class="flex-1 flex flex-col h-full overflow-hidden relative bg-white">
+        
+        <!-- Header -->
+        <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-8 z-10">
+            <div class="flex items-center text-gray-500">
+                <i class="ph ph-list text-2xl cursor-pointer hover:text-brand-600 lg:hidden"></i>
+                <span class="ml-4 font-bold text-gray-800 text-lg" id="current-page-title" data-i18n="menu_dashboard">หน้าหลัก</span>
+            </div>
+            
+            <!-- User Info and Logout section was removed here per user request -->
+        </header>
+
+        <!-- Dynamic Page Container -->
+        <div class="flex-1 overflow-y-auto p-8 bg-gray-50" id="content-container">
+            
+            <!-- PAGE: Dashboard -->
+            <div id="page-dashboard" class="page-content block fade-in">
+                
+                <!-- Company Info Static Section -->
+                <div class="mb-8 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                    <div class="flex items-center mb-6 pb-4 border-b border-gray-100">
+                        <div class="w-10 h-10 rounded bg-white border border-brand-200 flex items-center justify-center mr-4 shadow-sm">
+                            <span class="font-bold text-brand-700 text-lg">W</span>
+                        </div>
+                        <div class="text-left">
+                            <h2 class="text-lg font-bold text-brand-900">
+                                <a href="http://192.168.200.7/" target="_blank" class="hover:text-brand-600 hover:underline transition-colors inline-flex items-center" title="Go to Intranet">
+                                    <span data-i18n="company_name">บริษัท วินเชสเตอร์ อินเตอร์คอนเน็ค (ประเทศไทย) จำกัด</span>
+                                    <i class="ph ph-link ml-2 text-base text-gray-400"></i>
+                                </a>
+                            </h2>
+                            <p class="text-xs text-brand-600 font-medium">WINCHESTER INTERCONNECT (THAILAND) CO., LTD.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+                        <div>
+                            <h4 class="font-bold text-gray-700 mb-2 flex items-center"><i class="ph ph-identification-card mr-2 text-brand-500"></i><span data-i18n="comp_reg_no">เลขทะเบียนนิติบุคคล</span></h4>
+                            <p class="text-gray-600 bg-gray-50 p-2 rounded border border-gray-100">0125565024870</p>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-gray-700 mb-2 flex items-center"><i class="ph ph-factory mr-2 text-brand-500"></i><span data-i18n="comp_biz_type">ประกอบธุรกิจ</span></h4>
+                            <p class="text-gray-600 bg-gray-50 p-2 rounded border border-gray-100" data-i18n="comp_biz_desc">ประกอบกิจการออกแบบผลิตและส่งออก สายไฟเบอร์ออฟติก สายเคเบิลประเภทอาร์เอฟ แอลเอฟ ทุกประเภท</p>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-gray-700 mb-2 flex items-center"><i class="ph ph-list-dashes mr-2 text-brand-500"></i><span data-i18n="comp_category">หมวดธุรกิจ</span></h4>
+                            <p class="text-gray-600 bg-gray-50 p-2 rounded border border-gray-100" data-i18n="comp_cat_desc">การผลิตลวด เคเบิลและของที่ทำจากลวด / การผลิตอุปกรณ์การเดินสายไฟฟ้า</p>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-gray-700 mb-2 flex items-center"><i class="ph ph-map-pin mr-2 text-brand-500"></i><span data-i18n="comp_address">ที่ตั้งสำนักงานใหญ่</span></h4>
+                            <p class="text-gray-600 bg-gray-50 p-2 rounded border border-gray-100" data-i18n="comp_addr_desc">56/5 หมู่ที่ 20 นิคมอุตสาหกรรมนวนคร ตำบลคลองหนึ่ง อำเภอคลองหลวง จ.ปทุมธานี 12120</p>
+                        </div>
+                    </div>
+                    <div class="mt-4 flex justify-end">
+                            <a href="https://www.dataforthai.com/company/0125565024870/" target="_blank" class="text-xs text-brand-600 hover:text-brand-800 font-semibold flex items-center hover:underline">
+                            <span data-i18n="comp_more_info">ดูข้อมูลเพิ่มเติมจาก DataForThai</span> <i class="ph ph-arrow-square-out ml-1"></i>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Requisition & Return Process Guide Accordion -->
+                <div class="mb-8 bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                    <button onclick="toggleProcessInfo()" class="w-full bg-slate-50 hover:bg-slate-100 px-6 py-4 flex justify-between items-center transition-colors">
+                        <h2 class="text-lg font-bold text-slate-800 flex items-center">
+                            <i class="ph ph-info mr-2 text-brand-600"></i>
+                            <span data-i18n="process_guide_title">คู่มือขั้นตอนการเบิก-คืน (Requisition & Return Process)</span>
+                        </h2>
+                        <i id="process-info-icon" class="ph ph-caret-down text-xl text-slate-600 transition-transform duration-300"></i>
+                    </button>
+                    
+                    <div id="process-info-content" class="hidden px-6 py-8 border-t border-gray-200 bg-white">
+                        <div class="grid grid-cols-1 xl:grid-cols-2 gap-12">
+                            
+                            <!-- Left Column: Requisition Process -->
+                            <div>
+                                <h3 class="text-lg font-bold text-gray-800 mb-6 flex items-center" data-i18n="process_req_title">
+                                    <span class="text-2xl mr-3">📥</span> 1. ขั้นตอนการเบิกออนไลน์ (Requisition Process)
+                                </h3>
+                                <ol class="list-decimal list-outside ml-5 space-y-4 text-sm text-gray-700">
+                                    <li class="pl-2">
+                                        <span class="font-bold" data-i18n="process_req_step1_b">เข้าสู่ระบบ (Login):</span> <span data-i18n="process_req_step1">กรอกรหัสพนักงานและรหัสผ่านเข้าสู่ระบบเบิกจ่าย</span>
+                                    </li>
+                                    <li class="pl-2">
+                                        <span class="font-bold" data-i18n="process_req_step2_b">เลือกจิ๊ก (Select Jig):</span> <span data-i18n="process_req_step2">ค้นหาด้วยรหัส Jig ID หรือโมเดล และเช็กสถานะความพร้อมในคลัง</span>
+                                    </li>
+                                    <li class="pl-2">
+                                        <span class="font-bold" data-i18n="process_req_step3_b">กรอกข้อมูล (Fill Form):</span> <span data-i18n="process_req_step3">ระบุไลน์ผลิต (Production Line) กะ และเวลาที่ต้องการใช้งาน</span>
+                                    </li>
+                                    <li class="pl-2">
+                                        <span class="font-bold" data-i18n="process_req_step4_b">อนุมัติ (Approval):</span> <span data-i18n="process_req_step4">หัวหน้างานตรวจสอบและกดยืนยันคำขอผ่านระบบ</span>
+                                    </li>
+                                    <li class="pl-2">
+                                        <span class="font-bold" data-i18n="process_req_step5_b">รับของ (Pick Up):</span> <span data-i18n="process_req_step5">แสดงใบเบิกดิจิทัลเพื่อรับจิ๊กที่ห้องคลังเครื่องมือ (Tooling Room)</span>
+                                    </li>
+                                </ol>
+                            </div>
+
+                            <!-- Right Column: Return Process -->
+                            <div>
+                                <h3 class="text-lg font-bold text-gray-800 mb-6 flex items-center" data-i18n="process_ret_title">
+                                    <span class="text-2xl mr-3">📤</span> 2. ขั้นตอนการคืนออนไลน์ (Return Process)
+                                </h3>
+                                <ul class="space-y-5 text-sm text-gray-700 list-[circle] list-outside ml-4">
+                                    <li class="pl-2">
+                                        <div class="font-bold text-gray-800 mb-1" data-i18n="process_ret_step1_title">ขั้นตอนที่ 1: ตรวจสอบและทำความสะอาด (Clean & Inspect)</div>
+                                        <ul class="list-[circle] list-outside ml-5 mt-2 space-y-2 text-gray-600">
+                                            <li class="pl-1" data-i18n="process_ret_step1_a">ทำความสะอาดจิ๊กหลังใช้งานเสร็จสิ้นตามมาตรฐาน</li>
+                                            <li class="pl-1" data-i18n="process_ret_step1_b">ตรวจสอบความสมบูรณ์เบื้องต้นว่ามีจุดชำรุดหรือไม่</li>
+                                        </ul>
+                                    </li>
+                                    <li class="pl-2">
+                                        <div class="font-bold text-gray-800 mb-1" data-i18n="process_ret_step2_title">ขั้นตอนที่ 2: เข้าเมนูคืนจิ๊กในระบบ (Select Return Item)</div>
+                                        <ul class="list-[circle] list-outside ml-5 mt-2 space-y-2 text-gray-600">
+                                            <li class="pl-1" data-i18n="process_ret_step2_a">เข้าสู่ระบบออนไลน์ แล้วเลือกเมนู "คืนจิ๊ก (Jig Return)"</li>
+                                            <li class="pl-1" data-i18n="process_ret_step2_b">ระบบจะแสดงรายการจิ๊กทั้งหมดที่ค้างอยู่ในชื่อของคุณ ให้ติ๊กเลือกรายการที่กำลังจะส่งคืน</li>
+                                        </ul>
+                                    </li>
+                                    <li class="pl-2">
+                                        <div class="font-bold text-gray-800 mb-1" data-i18n="process_ret_step3_title">ขั้นตอนที่ 3: ระบุสถานะของจิ๊ก (Report Jig Condition)</div>
+                                        <ul class="list-[circle] list-outside ml-5 mt-2 space-y-2 text-gray-600">
+                                            <li class="pl-1"><span data-i18n="process_ret_step3_a">เลือกสถานะจิ๊กในระบบ:</span>
+                                                <ul class="list-none ml-2 mt-2 space-y-2">
+                                                    <li class="flex items-center">
+                                                        <span class="w-3 h-3 rounded-full bg-green-400 mr-2 shadow-sm"></span> 
+                                                        <span data-i18n="process_ret_step3_b">ปกติพร้อมใช้งาน</span> <span class="text-gray-400 ml-1">(Ready)</span>
+                                                    </li>
+                                                    <li class="flex items-start">
+                                                        <span class="w-3 h-3 rounded-full bg-red-500 mr-2 shadow-sm mt-1 flex-shrink-0"></span> 
+                                                        <span><span data-i18n="process_ret_step3_c">ชำรุด/ต้องซ่อมบำรุง</span> <span class="text-gray-400 mx-1">(Damaged/Maintenance)</span> <span data-i18n="process_ret_step3_d">(หากชำรุด ให้พิมพ์ระบุอาการเสียสั้นๆ)</span></span>
+                                                    </li>
+                                                </ul>
+                                            </li>
+                                        </ul>
+                                    </li>
+                                    <li class="pl-2">
+                                        <div class="font-bold text-gray-800 mb-1" data-i18n="process_ret_step4_title">ขั้นตอนที่ 4: ส่งคืนที่คลังและสแกนรับเข้า (Drop-off & Scan)</div>
+                                        <ul class="list-[circle] list-outside ml-5 mt-2 space-y-2 text-gray-600">
+                                            <li class="pl-1" data-i18n="process_ret_step4_a">นำจิ๊กตัวจริงไปส่งที่ห้องคลังเครื่องมือ</li>
+                                            <li class="pl-1" data-i18n="process_ret_step4_b">เจ้าหน้าที่สโตร์ตรวจสอบสภาพจริง ยิงสแกน Barcode/QR Code ที่ตัวจิ๊ก เพื่อกดยืนยันการรับคืนในระบบ</li>
+                                        </ul>
+                                    </li>
+                                    <li class="pl-2">
+                                        <div class="font-bold text-gray-800 mb-1" data-i18n="process_ret_step5_title">ขั้นตอนที่ 5: ปิดใบงานเสร็จสมบูรณ์ (Close Transaction)</div>
+                                        <ul class="list-[circle] list-outside ml-5 mt-2 space-y-2 text-gray-600">
+                                            <li class="pl-1" data-i18n="process_ret_step5_a">ระบบจะอัปเดตสถานะจิ๊กกลับเข้าคลัง และล้างรายชื่อจิ๊กออกจากประวัติการถือครองของคุณ ถือเป็นการเสร็จสิ้นขั้นตอน</li>
+                                        </ul>
+                                    </li>
+                                </ul>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- PAGE: Jig List -->
+            <div id="page-jig-list" class="page-content hidden fade-in">
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold text-gray-800" data-i18n="title_jig_list">ทะเบียนจิ๊กทั้งหมด</h2>
+                        <button onclick="openRegisterJigModal()" class="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center shadow-sm">
+                            <i class="ph ph-plus mr-2 text-lg"></i> <span data-i18n="btn_new_jig">ขึ้นทะเบียนจิ๊กใหม่</span>
+                        </button>
+                    </div>
+                    
+                    <div class="flex flex-col sm:flex-row gap-4 mb-6">
+                        <div class="flex-1 relative">
+                            <i class="ph ph-magnifying-glass absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 text-lg"></i>
+                            <input type="text" id="jig-search-input" onkeyup="filterJigTable()" data-i18n-placeholder="search_jig" placeholder="ค้นหาด้วยรหัส, ชื่อจิ๊ก หรือ Part Name..." class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm">
+                        </div>
+                        <select id="jig-status-filter" onchange="filterJigTable()" class="border border-gray-300 rounded-lg px-4 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm">
+                            <option value="all" data-i18n="filter_all">สถานะทั้งหมด</option>
+                            <option value="ready" data-i18n="filter_ready">พร้อมใช้งาน</option>
+                            <option value="borrowed" data-i18n="filter_borrowed">กำลังใช้งาน</option>
+                            <option value="repair" data-i18n="filter_repair">ส่งซ่อม/สอบเทียบ</option>
+                        </select>
+                    </div>
+
+                    <div class="overflow-x-auto border border-gray-200 rounded-xl">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-gray-50 border-b border-gray-200 text-sm text-gray-600">
+                                    <th class="p-4 font-bold" data-i18n="th_image">รูปภาพ</th>
+                                    <th class="p-4 font-bold" data-i18n="th_jig_no">รหัส Jig No.</th>
+                                    <th class="p-4 font-bold" data-i18n="th_jig_name">ชื่อ/ประเภท (Jig Name)</th>
+                                    <th class="p-4 font-bold" data-i18n="th_model">ใช้กับ Part/Model</th>
+                                    <th class="p-4 font-bold" data-i18n="th_location">ตำแหน่งเก็บ (Location)</th>
+                                    <th class="p-4 font-bold" data-i18n="th_status">สถานะ</th>
+                                    <th class="p-4 font-bold" data-i18n="th_manage">จัดการ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="jig-table-body" class="text-sm divide-y divide-gray-100">
+                                <!-- Row: Ready -->
+                                <tr class="hover:bg-gray-50 transition" data-status="ready">
+                                    <td class="p-4"><img src="https://placehold.co/40x40/eeeeee/999999?text=J" class="rounded border"></td>
+                                    <td class="p-4 font-bold text-brand-600">JIG-A-001</td>
+                                    <td class="p-4" data-i18n="jig_name_1">ฐานจับงานเชื่อม</td>
+                                    <td class="p-4">Model X-200</td>
+                                    <td class="p-4">Rack A-01</td>
+                                    <td class="p-4"><span class="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-semibold border border-green-200" data-i18n="status_ready">พร้อมใช้งาน</span></td>
+                                    <td class="p-4">
+                                        <button class="text-gray-400 hover:text-brand-600 mr-2" onclick="showToast('view_success', 'info')"><i class="ph ph-eye text-xl"></i></button>
+                                        <button class="text-gray-400 hover:text-blue-600 mr-2" onclick="handleEditJig()"><i class="ph ph-pencil-simple text-xl"></i></button>
+                                    </td>
+                                </tr>
+                                <!-- Row: Borrowed -->
+                                <tr class="hover:bg-gray-50 transition" data-status="borrowed">
+                                    <td class="p-4"><img src="https://placehold.co/40x40/eeeeee/999999?text=J" class="rounded border"></td>
+                                    <td class="p-4 font-bold text-brand-600">JIG-M-145</td>
+                                    <td class="p-4" data-i18n="jig_name_2">เกจวัดตรวจสอบ</td>
+                                    <td class="p-4">All Models</td>
+                                    <td class="p-4">QA Room</td>
+                                    <td class="p-4"><span class="px-2 py-1 bg-yellow-100 text-yellow-700 rounded-full text-xs font-semibold border border-yellow-200" data-i18n="status_borrowed">กำลังถูกยืม</span></td>
+                                    <td class="p-4">
+                                        <button class="text-gray-400 hover:text-brand-600 mr-2" onclick="showToast('view_success', 'info')"><i class="ph ph-eye text-xl"></i></button>
+                                        <button class="text-gray-400 hover:text-blue-600 mr-2" onclick="handleEditJig()"><i class="ph ph-pencil-simple text-xl"></i></button>
+                                    </td>
+                                </tr>
+                                <!-- Row: Repair/Calibration -->
+                                <tr class="hover:bg-gray-50 transition" data-status="repair">
+                                    <td class="p-4"><img src="https://placehold.co/40x40/eeeeee/999999?text=J" class="rounded border"></td>
+                                    <td class="p-4 font-bold text-brand-600">JIG-C-022</td>
+                                    <td class="p-4" data-i18n="jig_name_3">จิ๊กสอบเทียบระยะ</td>
+                                    <td class="p-4">Model Z-100</td>
+                                    <td class="p-4">Cal. Lab</td>
+                                    <td class="p-4"><span class="px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs font-semibold border border-red-200" data-i18n="status_repair">ส่งซ่อม/สอบเทียบ</span></td>
+                                    <td class="p-4">
+                                        <button class="text-gray-400 hover:text-brand-600 mr-2" onclick="showToast('view_success', 'info')"><i class="ph ph-eye text-xl"></i></button>
+                                        <button class="text-gray-400 hover:text-blue-600 mr-2" onclick="handleEditJig()"><i class="ph ph-pencil-simple text-xl"></i></button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="flex items-center justify-between mt-6 text-sm text-gray-500">
+                        <span data-i18n="page_info">แสดง 1 ถึง 3 จาก 1,249 รายการ</span>
+                        <div class="flex gap-1">
+                            <button class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50 bg-gray-100 text-gray-400 cursor-not-allowed" data-i18n="btn_prev">ก่อนหน้า</button>
+                            <button class="px-3 py-1 border border-brand-500 rounded bg-brand-50 text-brand-700">1</button>
+                            <button class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50" data-i18n="btn_next">ถัดไป</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PAGE: PM Schedule -->
+            <div id="page-pm-schedule" class="page-content hidden fade-in">
+                 <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <div>
+                            <h2 class="text-xl font-bold text-gray-800" data-i18n="title_pm">แผนการบำรุงรักษาเชิงป้องกัน</h2>
+                            <p class="text-sm text-gray-500 font-medium" data-i18n="pm_month">ประจำเดือน กรกฎาคม 2026</p>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto border border-gray-200 rounded-xl">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-blue-50 border-b border-gray-200 text-sm text-blue-900">
+                                    <th class="p-4 font-bold" data-i18n="th_mc_no">รหัสเครื่องจักร</th>
+                                    <th class="p-4 font-bold text-center" data-i18n="th_save">บันทึกผล</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-sm divide-y divide-gray-100">
+                                <tr>
+                                    <td class="p-4 font-bold">CNC-01</td>
+                                    <td class="p-4 text-center">
+                                        <button onclick="openPMModal('CNC-01', 0)" class="bg-brand-600 text-white px-3 py-1.5 rounded text-xs hover:bg-brand-700 font-semibold shadow-sm" data-i18n="btn_do_task">ทำรายการ</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                 </div>
+            </div>
+
+            <!-- Placeholder Pages -->
+            <div id="page-reports" class="page-content hidden fade-in"><div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 py-24 flex justify-center text-gray-400"><i class="ph ph-chart-pie text-6xl"></i></div></div>
+
+        </div>
+    </main>
+
+    <!-- Modal: Register New Jig -->
+    <div id="register-jig-modal" class="hidden fixed inset-0 bg-black/50 items-center justify-center z-40 px-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-lg w-full p-6 relative fade-in">
+            <button onclick="closeRegisterJigModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600"><i class="ph ph-x text-xl"></i></button>
+            <h3 class="text-lg font-bold text-slate-800 mb-4" data-i18n="modal_reg_title">ขึ้นทะเบียนจิ๊กใหม่</h3>
+            <form onsubmit="handleRegisterJig(event)" class="space-y-4">
+                <div><label class="block text-xs font-semibold text-slate-600 mb-1" data-i18n="th_jig_no">รหัส Jig No.</label><input type="text" required id="reg-jig-no" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+                <div class="pt-4 flex justify-end space-x-2">
+                    <button type="button" onclick="closeRegisterJigModal()" class="px-4 py-2 border rounded-lg text-sm" data-i18n="btn_cancel">ยกเลิก</button>
+                    <button type="submit" class="px-4 py-2 bg-brand-600 text-white rounded-lg text-sm font-semibold" data-i18n="btn_save_register">บันทึก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Execute PM -->
+    <div id="pm-modal" class="hidden fixed inset-0 bg-black/50 items-center justify-center z-40 px-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 relative fade-in">
+            <button onclick="closePMModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600"><i class="ph ph-x text-xl"></i></button>
+            <h3 class="text-lg font-bold text-slate-800 mb-2" data-i18n="modal_pm_title">บันทึกผลการบำรุงรักษา PM</h3>
+            <p class="text-xs text-slate-500 mb-4"><span data-i18n="th_mc_no">รหัสเครื่องจักร</span>: <span id="pm-modal-machine-id" class="font-bold text-brand-600">CNC-01</span></p>
+            <form onsubmit="handleSavePM(event)" class="space-y-4">
+                <input type="hidden" id="pm-modal-row-idx">
+                <div class="pt-2 flex justify-end space-x-2">
+                    <button type="button" onclick="closePMModal()" class="px-4 py-2 border rounded-lg text-sm" data-i18n="btn_cancel">ยกเลิก</button>
+                    <button type="submit" class="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-semibold" data-i18n="btn_save_pm">บันทึกผลงาน PM</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Alert Toast Notifications Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2"></div>
+
+    <script>
+        const i18nData = {
+            th: {
+                app_name: "Smart Factory", app_sub: "Management System",
+                select_lang_title: "เลือกภาษา", powered_by: "ขับเคลื่อนโดย", google_translate: "แปลภาษา",
+                menu_dashboard: "หน้าหลัก", menu_jig_list: "ทะเบียนจิ๊กทั้งหมด", menu_jig_borrow: "เบิก-คืน จิ๊ก",
+                menu_group_general: "General Application", menu_group_tech: "Technician & Engineer", menu_group_npi: "NPI & Production",
+                menu_pm_schedule: "แผนงาน PM", menu_reports: "รายงานสรุป",
+                menu_rework_mat: "คำขอแก้ไข Mat", menu_online_wi: "Online WI",
+                
+                // Company Info
+                company_name: "บริษัท วินเชสเตอร์ อินเตอร์คอนเน็ค (ประเทศไทย) จำกัด",
+                comp_reg_no: "เลขทะเบียนนิติบุคคล",
+                comp_biz_type: "ประกอบธุรกิจ",
+                comp_biz_desc: "ประกอบกิจการออกแบบผลิตและส่งออก สายไฟเบอร์ออฟติก สายเคเบิลประเภทอาร์เอฟ แอลเอฟ ทุกประเภท",
+                comp_category: "หมวดธุรกิจ",
+                comp_cat_desc: "การผลิตลวด เคเบิลและของที่ทำจากลวด / การผลิตอุปกรณ์การเดินสายไฟฟ้า",
+                comp_address: "ที่ตั้งสำนักงานใหญ่",
+                comp_addr_desc: "56/5 หมู่ที่ 20 นิคมอุตสาหกรรมนวนคร ตำบลคลองหนึ่ง อำเภอคลองหลวง จ.ปทุมธานี 12120",
+                comp_more_info: "ดูข้อมูลเพิ่มเติมจาก DataForThai",
+
+                user_name: "คุณสมชาย", user_dept: "(แผนกซ่อมบำรุง)",
+                
+                // Process Guide
+                process_guide_title: "คู่มือขั้นตอนการเบิก-คืน (Requisition & Return Process)",
+                process_req_title: "1. ขั้นตอนการเบิกออนไลน์ (Requisition Process)",
+                process_req_step1_b: "เข้าสู่ระบบ (Login):", process_req_step1: "กรอกรหัสพนักงานและรหัสผ่านเข้าสู่ระบบเบิกจ่าย",
+                process_req_step2_b: "เลือกจิ๊ก (Select Jig):", process_req_step2: "ค้นหาด้วยรหัส Jig ID หรือโมเดล และเช็กสถานะความพร้อมในคลัง",
+                process_req_step3_b: "กรอกข้อมูล (Fill Form):", process_req_step3: "ระบุไลน์ผลิต (Production Line) กะ และเวลาที่ต้องการใช้งาน",
+                process_req_step4_b: "อนุมัติ (Approval):", process_req_step4: "หัวหน้างานตรวจสอบและกดยืนยันคำขอผ่านระบบ",
+                process_req_step5_b: "รับของ (Pick Up):", process_req_step5: "แสดงใบเบิกดิจิทัลเพื่อรับจิ๊กที่ห้องคลังเครื่องมือ (Tooling Room)",
+                
+                process_ret_title: "2. ขั้นตอนการคืนออนไลน์ (Return Process)",
+                process_ret_step1_title: "ขั้นตอนที่ 1: ตรวจสอบและทำความสะอาด (Clean & Inspect)",
+                process_ret_step1_a: "ทำความสะอาดจิ๊กหลังใช้งานเสร็จสิ้นตามมาตรฐาน", process_ret_step1_b: "ตรวจสอบความสมบูรณ์เบื้องต้นว่ามีจุดชำรุดหรือไม่",
+                process_ret_step2_title: "ขั้นตอนที่ 2: เข้าเมนูคืนจิ๊กในระบบ (Select Return Item)",
+                process_ret_step2_a: 'เข้าสู่ระบบออนไลน์ แล้วเลือกเมนู "คืนจิ๊ก (Jig Return)"', process_ret_step2_b: "ระบบจะแสดงรายการจิ๊กทั้งหมดที่ค้างอยู่ในชื่อของคุณ ให้ติ๊กเลือกรายการที่กำลังจะส่งคืน",
+                process_ret_step3_title: "ขั้นตอนที่ 3: ระบุสถานะของจิ๊ก (Report Jig Condition)",
+                process_ret_step3_a: "เลือกสถานะจิ๊กในระบบ:", process_ret_step3_b: "ปกติพร้อมใช้งาน", process_ret_step3_c: "ชำรุด/ต้องซ่อมบำรุง", process_ret_step3_d: "(หากชำรุด ให้พิมพ์ระบุอาการเสียสั้นๆ)",
+                process_ret_step4_title: "ขั้นตอนที่ 4: ส่งคืนที่คลังและสแกนรับเข้า (Drop-off & Scan)",
+                process_ret_step4_a: "นำจิ๊กตัวจริงไปส่งที่ห้องคลังเครื่องมือ", process_ret_step4_b: "เจ้าหน้าที่สโตร์ตรวจสอบสภาพจริง ยิงสแกน Barcode/QR Code ที่ตัวจิ๊ก เพื่อกดยืนยันการรับคืนในระบบ",
+                process_ret_step5_title: "ขั้นตอนที่ 5: ปิดใบงานเสร็จสมบูรณ์ (Close Transaction)",
+                process_ret_step5_a: "ระบบจะอัปเดตสถานะจิ๊กกลับเข้าคลัง และล้างรายชื่อจิ๊กออกจากประวัติการถือครองของคุณ ถือเป็นการเสร็จสิ้นขั้นตอน",
+
+                jig_name_3: "จิ๊กสอบเทียบระยะ", jig_name_1: "ฐานจับงานเชื่อม", jig_name_2: "เกจวัดตรวจสอบ",
+                title_jig_list: "ทะเบียนจิ๊กทั้งหมด", btn_new_jig: "ขึ้นทะเบียนจิ๊กใหม่"
+            },
+            en: {
+                app_name: "Smart Factory", app_sub: "Management System",
+                select_lang_title: "Select Language", powered_by: "Powered by", google_translate: "Translate",
+                menu_dashboard: "Dashboard", menu_jig_list: "Master Jig List", menu_jig_borrow: "Borrow / Return",
+                menu_group_general: "General Application", menu_group_tech: "Technician & Engineer", menu_group_npi: "NPI & Production",
+                menu_pm_schedule: "PM Schedule", menu_reports: "Summary Reports",
+                menu_rework_mat: "Material Rework Request", menu_online_wi: "Online WI",
+                
+                company_name: "Winchester Interconnect (Thailand) Co., Ltd.",
+                comp_reg_no: "Juristic Person Registration No.",
+                comp_biz_type: "Business Type",
+                comp_biz_desc: "Design, manufacture and export of fiber optic cables, RF cables, all types of LF cables",
+                comp_category: "Business Category",
+                comp_cat_desc: "Manufacture of wire, cable and wire products / Manufacture of electrical wiring devices",
+                comp_address: "Head Office Location",
+                comp_addr_desc: "56/5 Moo 20, Navanakorn Industrial Estate, Khlong Nueng, Khlong Luang, Pathum Thani 12120",
+                comp_more_info: "View more info on DataForThai",
+
+                user_name: "Mr. Somchai", user_dept: "(Maintenance Dept.)",
+                
+                // Process Guide
+                process_guide_title: "Requisition & Return Process Guide",
+                process_req_title: "1. Requisition Process",
+                process_req_step1_b: "Login:", process_req_step1: "Enter employee ID and password.",
+                process_req_step2_b: "Select Jig:", process_req_step2: "Search by Jig ID or model and check availability.",
+                process_req_step3_b: "Fill Form:", process_req_step3: "Specify production line, shift, and required time.",
+                process_req_step4_b: "Approval:", process_req_step4: "Supervisor verifies and confirms request.",
+                process_req_step5_b: "Pick Up:", process_req_step5: "Show digital ticket to collect jig at Tooling Room.",
+                
+                process_ret_title: "2. Return Process",
+                process_ret_step1_title: "Step 1: Clean & Inspect",
+                process_ret_step1_a: "Clean the jig according to standards after use.", process_ret_step1_b: "Perform initial inspection for any damages.",
+                process_ret_step2_title: "Step 2: Select Return Item",
+                process_ret_step2_a: 'Log in and select "Jig Return" menu.', process_ret_step2_b: "Select the pending jig(s) under your name to return.",
+                process_ret_step3_title: "Step 3: Report Jig Condition",
+                process_ret_step3_a: "Select condition:", process_ret_step3_b: "Ready", process_ret_step3_c: "Damaged/Maintenance", process_ret_step3_d: "(If damaged, briefly specify the issue)",
+                process_ret_step4_title: "Step 4: Drop-off & Scan",
+                process_ret_step4_a: "Return the physical jig to the Tooling Room.", process_ret_step4_b: "Store staff verifies condition and scans barcode/QR to confirm.",
+                process_ret_step5_title: "Step 5: Close Transaction",
+                process_ret_step5_a: "System updates jig status and removes it from your holding history. Process completed.",
+
+                jig_name_3: "Calibration Distance Jig", jig_name_1: "Welding Fixture", jig_name_2: "Inspection Gauge",
+                title_jig_list: "Master Jig List", btn_new_jig: "Register New Jig"
+            },
+            zh: {
+                app_name: "智能工厂", app_sub: "管理系统",
+                select_lang_title: "选择语言", powered_by: "技术支持", google_translate: "翻译",
+                menu_dashboard: "首页", menu_jig_list: "治具注册表", menu_jig_borrow: "借还治具",
+                menu_group_general: "通用应用", menu_group_tech: "技术与工程", menu_group_npi: "新产品导入",
+                menu_pm_schedule: "PM 计划", menu_reports: "数据报表",
+                menu_rework_mat: "物料返工申请", menu_online_wi: "在线 WI",
+                
+                company_name: "温彻斯特互连（泰国）有限公司",
+                comp_reg_no: "法人注册号",
+                comp_biz_type: "业务类型",
+                comp_biz_desc: "设计、制造和出口光纤电缆、射频电缆、所有类型的低频电缆",
+                comp_category: "业务类别",
+                comp_cat_desc: "电线，电缆及电线产品的制造/电气接线装置的制造",
+                comp_address: "总部地址",
+                comp_addr_desc: "56/5 Moo 20, Navanakorn Industrial Estate, Khlong Nueng, Khlong Luang, Pathum Thani 12120",
+                comp_more_info: "在 DataForThai 上查看更多信息",
+
+                user_name: "宋猜先生", user_dept: "(维修部)",
+                
+                // Process Guide
+                process_guide_title: "领用与归还流程指南 (Requisition & Return Process)",
+                process_req_title: "1. 领用流程 (Requisition Process)",
+                process_req_step1_b: "登录:", process_req_step1: "输入员工编号和密码进入系统。",
+                process_req_step2_b: "选择治具:", process_req_step2: "通过编号或型号搜索并检查库存状态。",
+                process_req_step3_b: "填写信息:", process_req_step3: "注明生产线、班次和使用时间。",
+                process_req_step4_b: "审批:", process_req_step4: "主管通过系统审核并确认申请。",
+                process_req_step5_b: "取件:", process_req_step5: "在工具房出示电子凭证领取治具。",
+                
+                process_ret_title: "2. 归还流程 (Return Process)",
+                process_ret_step1_title: "步骤 1: 清洁与检查 (Clean & Inspect)",
+                process_ret_step1_a: "使用完毕后按标准清洁治具。", process_ret_step1_b: "初步检查是否有损坏。",
+                process_ret_step2_title: "步骤 2: 选择归还项目 (Select Return Item)",
+                process_ret_step2_a: '登录在线系统并选择“归还治具”菜单。', process_ret_step2_b: "系统将显示您名下的所有未归还治具，勾选要归还的项。",
+                process_ret_step3_title: "步骤 3: 报告治具状态 (Report Jig Condition)",
+                process_ret_step3_a: "在系统中选择状态:", process_ret_step3_b: "正常可用", process_ret_step3_c: "损坏/需要维修", process_ret_step3_d: "(如有损坏，请简短说明情况)",
+                process_ret_step4_title: "步骤 4: 交接与扫描 (Drop-off & Scan)",
+                process_ret_step4_a: "将实体治具交还至工具房。", process_ret_step4_b: "库房人员核实状态并扫描条码/二维码确认收回。",
+                process_ret_step5_title: "步骤 5: 完成交易 (Close Transaction)",
+                process_ret_step5_a: "系统更新治具回库状态并清除您的借用记录，流程结束。",
+
+                jig_name_3: "距离校准治具", jig_name_1: "焊接夹具", jig_name_2: "量规检验仪",
+                title_jig_list: "治具注册表", btn_new_jig: "注册新治具"
+            }
+        };
+
+        let currentLang = 'th';
+        let currentPage = 'dashboard';
+
+        const pageTitleKeys = {
+            'dashboard': 'menu_dashboard', 'jig-list': 'menu_jig_list', 'jig-borrow': 'menu_jig_borrow',
+            'pm-schedule': 'menu_pm_schedule', 'reports': 'menu_reports'
+        };
+
+        function applyTranslations(lang) {
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (i18nData[lang][key]) el.textContent = i18nData[lang][key];
+            });
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-i18n-placeholder');
+                if (i18nData[lang][key]) el.placeholder = i18nData[lang][key];
+            });
+            const headerTitle = document.getElementById('current-page-title');
+            if (headerTitle && pageTitleKeys[currentPage]) headerTitle.textContent = i18nData[lang][pageTitleKeys[currentPage]];
+        }
+
+        // Toggle Sidebar Submenu Accordion
+        function toggleSubmenu(menuId) {
+            const submenu = document.getElementById(menuId);
+            const iconId = menuId.replace('submenu-', 'icon-');
+            const icon = document.getElementById(iconId);
+            
+            if (submenu.classList.contains('hidden')) {
+                submenu.classList.remove('hidden');
+                if(icon) icon.classList.add('rotate-90');
+            } else {
+                submenu.classList.add('hidden');
+                if(icon) icon.classList.remove('rotate-90');
+            }
+        }
+
+        // Toggle Process Guide Accordion
+        function toggleProcessInfo() {
+            const content = document.getElementById('process-info-content');
+            const icon = document.getElementById('process-info-icon');
+            
+            if (content.classList.contains('hidden')) {
+                content.classList.remove('hidden');
+                if(icon) icon.classList.add('rotate-180');
+            } else {
+                content.classList.add('hidden');
+                if(icon) icon.classList.remove('rotate-180');
+            }
+        }
+
+        function showToast(messageKey, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const msg = i18nData[currentLang][messageKey] || messageKey;
+            const bgColor = type === 'error' ? 'bg-rose-600' : (type === 'info' ? 'bg-blue-600' : 'bg-green-500');
+            const icon = type === 'error' ? 'ph-x-circle' : (type === 'info' ? 'ph-info' : 'ph-check-circle');
+            
+            const toast = document.createElement('div');
+            toast.className = `slide-in flex items-center p-4 mb-4 text-white rounded-xl shadow-lg ${bgColor} text-sm font-semibold transition-all`;
+            toast.innerHTML = `<i class="ph ${icon} text-xl mr-3"></i><div class="flex-1">${msg}</div>`;
+            container.appendChild(toast);
+            setTimeout(() => { toast.classList.add('opacity-0'); setTimeout(() => toast.remove(), 300); }, 3500);
+        }
+
+        function handleLogout() {
+            let msg = 'กำลังออกจากระบบ...';
+            if(currentLang === 'en') msg = 'Logging out securely...';
+            if(currentLang === 'zh') msg = '正在安全退出...';
+            
+            showToast(msg, 'info');
+            
+            setTimeout(() => {
+                document.body.innerHTML = `
+                    <div class="h-screen w-screen flex flex-col items-center justify-center bg-gray-100">
+                        <i class="ph ph-shield-check text-6xl text-green-500 mb-4"></i>
+                        <h1 class="text-2xl font-bold text-gray-800 mb-6">Logged Out Successfully</h1>
+                        <button onclick="location.reload()" class="px-6 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg shadow font-medium transition">Login Again</button>
+                    </div>`;
+            }, 1200);
+        }
+
+        function showPage(pageId) {
+            currentPage = pageId;
+            document.querySelectorAll('.page-content').forEach(p => p.classList.add('hidden', 'block'));
+            document.querySelectorAll('.page-content').forEach(p => p.classList.remove('block'));
+            const target = document.getElementById('page-' + pageId);
+            if(target) target.classList.add('block'); target.classList.remove('hidden');
+            
+            document.querySelectorAll('.classic-link').forEach(item => {
+                item.classList.remove('active');
+                if (item.getAttribute('data-target') === pageId) item.classList.add('active');
+            });
+            applyTranslations(currentLang);
+        }
+
+        function filterJigTable() {
+            const filterValue = document.getElementById('jig-status-filter').value;
+            const searchInput = document.getElementById('jig-search-input');
+            const searchValue = searchInput ? searchInput.value.toLowerCase().trim() : '';
+            const rows = document.querySelectorAll('#jig-table-body tr');
+            
+            rows.forEach(row => {
+                const status = row.getAttribute('data-status');
+                const text = row.innerText.toLowerCase();
+                const matchStatus = (filterValue === 'all' || status === filterValue);
+                const matchSearch = (searchValue === '' || text.includes(searchValue));
+                row.style.display = (matchStatus && matchSearch) ? '' : 'none';
+            });
+        }
+
+        function selectLanguage(lang) {
+            currentLang = lang;
+            document.getElementById('sidebar-lang-select').value = lang;
+            applyTranslations(lang);
+            showToast(lang === 'th' ? 'เปลี่ยนภาษาสำเร็จ' : (lang === 'zh' ? '语言切换成功' : 'Language changed'), 'info');
+        }
+
+        function openPMModal(machineId, idx) {
+            document.getElementById('pm-modal-machine-id').textContent = machineId;
+            document.getElementById('pm-modal-row-idx').value = idx;
+            document.getElementById('pm-modal').classList.remove('hidden');
+            document.getElementById('pm-modal').classList.add('flex');
+        }
+        function closePMModal() {
+            document.getElementById('pm-modal').classList.add('hidden');
+            document.getElementById('pm-modal').classList.remove('flex');
+        }
+        function handleSavePM(e) {
+            e.preventDefault(); closePMModal(); showToast('บันทึกผลงาน PM สำเร็จ', 'success');
+        }
+        function openRegisterJigModal() {
+            document.getElementById('register-jig-modal').classList.remove('hidden');
+            document.getElementById('register-jig-modal').classList.add('flex');
+        }
+        function closeRegisterJigModal() {
+            document.getElementById('register-jig-modal').classList.add('hidden');
+            document.getElementById('register-jig-modal').classList.remove('flex');
+        }
+        function handleRegisterJig(e) {
+            e.preventDefault(); closeRegisterJigModal(); showToast('บันทึกข้อมูลเรียบร้อย', 'success');
+        }
+        function handleEditJig() { showToast('เปิดฟอร์มแก้ไขข้อมูล', 'info'); }
+
+        // Start App
+        window.onload = () => applyTranslations(currentLang);
+    </script>
+</body>
+</html>

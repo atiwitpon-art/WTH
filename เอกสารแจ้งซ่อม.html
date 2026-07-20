@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ใบแจ้งขออุปกรณ์/เครื่องมือเสริมใน Line การผลิต</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f3f4f6;
+            color: #000; /* Use black for print clarity */
+        }
+
+        /* Dotted input styling to perfectly match the form's fill-in lines */
+        .dotted-input {
+            border: none;
+            border-bottom: 1px dotted #000;
+            background-color: transparent;
+            font-family: 'Sarabun', sans-serif;
+            padding: 0 4px;
+        }
+        .dotted-input:focus {
+            outline: none;
+            border-bottom: 1px solid #000;
+            background-color: #f9fafb;
+        }
+
+        /* Table styling */
+        .print-table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1px solid #000;
+        }
+        .print-table th, .print-table td {
+            border: 1px solid #000;
+            padding: 4px;
+            text-align: center;
+        }
+        .print-table th {
+            font-weight: normal;
+        }
+        .print-table input {
+            width: 100%;
+            border: none;
+            background: transparent;
+            text-align: center;
+        }
+        .print-table input:focus {
+            outline: none;
+            background-color: #f9fafb;
+        }
+
+        /* Print media queries for A4 */
+        @media print {
+            @page {
+                size: A4;
+                margin: 10mm;
+            }
+            body {
+                background-color: white;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .page-container {
+                box-shadow: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                max-width: 100% !important;
+                width: 100% !important;
+            }
+            .dotted-input:focus, .print-table input:focus {
+                background-color: transparent;
+            }
+            /* Adjust inputs to look exactly like lines when printing empty */
+            input[type="text"], input[type="date"] {
+                color: #000;
+            }
+        }
+    </style>
+</head>
+<body class="py-8 text-[13px] leading-tight">
+
+    <!-- Print Button -->
+    <div class="max-w-[210mm] mx-auto mb-4 flex justify-end no-print px-4">
+        <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded shadow flex items-center gap-2 transition duration-200">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            พิมพ์เอกสาร
+        </button>
+    </div>
+
+    <!-- Main A4 Container -->
+    <div class="page-container bg-white mx-auto max-w-[210mm] min-h-[297mm] p-6 shadow-lg relative">
+        
+        <!-- ================= TOP SECTION ================= -->
+        <div class="mb-4">
+            <div class="flex items-center justify-between mb-6">
+                <div class="w-40">
+                    <!-- โลโก้บริษัท - แก้ไขที่อยู่ไฟล์รูปภาพตรง src="..." ด้านล่างนี้ -->
+                    <img src="https://1drv.ms/i/c/1297934669d7e81d/IQDRhTWsXGBlQ7VssO8ZMMenAWrQfpiy_QqJskvvXJy0v6Y?e=60Uuag" alt="Company Logo" class="w-full h-auto object-contain">
+                </div>
+                <h1 class="text-center font-bold text-lg tracking-wide flex-grow">ใบแจ้งขออุปกรณ์/เครื่องมือเสริมใน Line การผลิต</h1>
+                <div class="w-40"></div> <!-- Spacer for center alignment -->
+            </div>
+            
+            <div class="grid grid-cols-3 gap-4 mb-4">
+                <!-- Column 1 -->
+                <div class="space-y-2">
+                    <div class="flex items-center">
+                        <span class="whitespace-nowrap mr-2">วันที่ร้องขอ :</span>
+                        <input type="text" class="dotted-input flex-grow">
+                    </div>
+                    <div class="flex items-center">
+                        <span class="whitespace-nowrap mr-2">วันที่ต้องการ :</span>
+                        <input type="text" class="dotted-input flex-grow">
+                    </div>
+                </div>
+                <!-- Column 2 -->
+                <div class="space-y-2">
+                    <div class="flex items-center">
+                        <span class="whitespace-nowrap mr-2">วันที่ได้รับเอกสาร :</span>
+                        <input type="text" class="dotted-input flex-grow">
+                    </div>
+                    <div class="flex items-center">
+                        <span class="whitespace-nowrap mr-2">วันที่สามารถส่งงานได้ :</span>
+                        <input type="text" class="dotted-input flex-grow">
+                    </div>
+                </div>
+                <!-- Column 3 -->
+                <div class="space-y-2">
+                    <div class="flex items-center">
+                        <span class="whitespace-nowrap mr-2">แผนกที่ร้องขอ :</span>
+                        <span>Production</span>
+                        <div class="border-b border-dotted border-black flex-grow ml-2"></div>
+                    </div>
+                    <div class="flex items-center">
+                        <span class="whitespace-nowrap mr-2">No. Job :</span>
+                        <input type="text" class="dotted-input flex-grow">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Item Table -->
+            <table class="print-table mb-6">
+                <thead>
+                    <tr>
+                        <th class="w-10">ลำดับ</th>
+                        <th>รายการ</th>
+                        <th class="w-16">จำนวน</th>
+                        <th class="w-16">หน่วย</th>
+                        <th class="w-48">สาเหตุที่ร้องขอ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>1</td>
+                        <td><input type="text" class="text-left !px-2"></td>
+                        <td><input type="text"></td>
+                        <td><input type="text"></td>
+                        <td><input type="text" class="text-left !px-2"></td>
+                    </tr>
+                    <tr>
+                        <td>2</td>
+                        <td><input type="text" class="text-left !px-2"></td>
+                        <td><input type="text"></td>
+                        <td><input type="text"></td>
+                        <td><input type="text" class="text-left !px-2"></td>
+                    </tr>
+                    <tr>
+                        <td>3</td>
+                        <td><input type="text" class="text-left !px-2"></td>
+                        <td><input type="text"></td>
+                        <td><input type="text"></td>
+                        <td><input type="text" class="text-left !px-2"></td>
+                    </tr>
+                    <tr>
+                        <td class="h-6"></td>
+                        <td><input type="text" class="text-left !px-2"></td>
+                        <td><input type="text"></td>
+                        <td><input type="text"></td>
+                        <td><input type="text" class="text-left !px-2"></td>
+                    </tr>
+                    <tr>
+                        <td class="h-6"></td>
+                        <td><input type="text" class="text-left !px-2"></td>
+                        <td><input type="text"></td>
+                        <td><input type="text"></td>
+                        <td><input type="text" class="text-left !px-2"></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- Signatures Top -->
+            <div class="grid grid-cols-3 gap-4 mb-2">
+                <div class="flex items-center">
+                    <span class="whitespace-nowrap mr-2">ผู้ร้องขอ :</span>
+                    <input type="text" class="dotted-input flex-grow">
+                </div>
+                <div class="flex items-center">
+                    <span class="whitespace-nowrap mr-2">ผู้รับเรื่อง :</span>
+                    <input type="text" class="dotted-input flex-grow">
+                </div>
+                <div class="flex items-center">
+                    <span class="whitespace-nowrap mr-2">ผู้เก็บข้อมูล :</span>
+                    <input type="text" class="dotted-input flex-grow">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-4 mb-6">
+                <div class="flex items-center self-start">
+                    <span class="whitespace-nowrap mr-2">หัวหน้าแผนก :</span>
+                    <input type="text" class="dotted-input flex-grow">
+                </div>
+                <div class="col-span-2">
+                    <div class="flex items-center mb-1">
+                        <span class="whitespace-nowrap mr-2">ผู้อนุมัติหัวหน้า :</span>
+                        <input type="text" class="dotted-input w-48">
+                    </div>
+                    <div class="flex flex-col gap-1 ml-24">
+                        <label class="flex items-center cursor-pointer">
+                            <input type="checkbox" class="mr-2 w-3 h-3 border-gray-400"> อนุมัติ
+                        </label>
+                        <div class="flex items-center">
+                            <label class="flex items-center cursor-pointer whitespace-nowrap">
+                                <input type="checkbox" class="mr-2 w-3 h-3 border-gray-400"> ไม่อนุมัติ สาเหตุที่ไม่อนุมัติ :
+                            </label>
+                            <input type="text" class="dotted-input flex-grow ml-2">
+                        </div>
+                        <input type="text" class="dotted-input w-full mt-1">
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-4 mb-8">
+                <div class="space-y-2">
+                    <div class="flex items-center">
+                        <span class="whitespace-nowrap mr-2">ผู้รับอุปกรณ์ :</span>
+                        <input type="text" class="dotted-input flex-grow">
+                    </div>
+                    <div class="flex items-center">
+                        <span class="whitespace-nowrap mr-2">วันที่รับ :</span>
+                        <input type="text" class="dotted-input flex-grow">
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-between text-[11px] text-gray-600">
+                <span>FM-MT-017 REV.01 (08-11-2021)</span>
+                <span>แผ่นที่ 1 ของ 1</span>
+            </div>
+        </div>
+
+        <!-- ================= CUT LINE ================= -->
+        <div class="relative flex items-center py-6 no-print-padding">
+            <div class="flex-grow border-t border-dashed border-gray-800"></div>
+            <span class="absolute right-0 -top-3 text-gray-800 text-xl transform rotate-180">
+                <!-- SVG Scissors Icon -->
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="6" cy="6" r="3"></circle>
+                    <circle cx="6" cy="18" r="3"></circle>
+                    <line x1="20" y1="4" x2="8.12" y2="15.88"></line>
+                    <line x1="14.47" y1="14.48" x2="20" y2="20"></line>
+                    <line x1="8.12" y1="8.12" x2="12" y2="12"></line>
+                </svg>
+            </span>
+        </div>
+
+        <!-- ================= BOTTOM SECTION (Maintenance) ================= -->
+        <div class="relative mt-2">
+
+            <div class="flex justify-between items-start mb-4">
+                <div class="flex items-center">
+                    <span class="bg-gray-300 px-2 py-0.5 border border-gray-500 mr-2 font-medium">ส่วนซ่อมบำรุง</span>
+                    <span>กำหนดวันซ่อมหรือย้าย เครื่องจักร / เครื่องมือ</span>
+                </div>
+                <div class="space-y-1">
+                    <div class="flex items-center justify-end">
+                        <span class="whitespace-nowrap mr-2">เลขที่ใบแจ้ง..........................................................</span>
+                    </div>
+                    <div class="flex items-center justify-end">
+                        <span class="whitespace-nowrap mr-2">วันที่................/................/................</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex gap-6 mb-4 ml-4">
+                <label class="flex items-center cursor-pointer"><input type="checkbox" class="mr-2 w-3 h-3"> ซ่อมภายใน</label>
+                <label class="flex items-center cursor-pointer"><input type="checkbox" class="mr-2 w-3 h-3"> ซ่อมภายนอก</label>
+                <label class="flex items-center cursor-pointer"><input type="checkbox" class="mr-2 w-3 h-3"> ย้ายเครื่องจักร</label>
+                <label class="flex items-center cursor-pointer"><input type="checkbox" class="mr-2 w-3 h-3"> จัดซื้ออุปกรณ์</label>
+            </div>
+
+            <div class="space-y-3 mb-6">
+                <div class="flex items-center w-full">
+                    <span class="whitespace-nowrap mr-2">ชื่อเครื่องจักร/เครื่องมือ</span>
+                    <input type="text" class="dotted-input flex-grow" style="min-width: 100px;">
+                    <span class="whitespace-nowrap mx-2">รหัสเครื่องจักร/เครื่องมือ</span>
+                    <input type="text" class="dotted-input flex-grow" style="min-width: 100px;">
+                    <span class="whitespace-nowrap mx-2">จำนวน</span>
+                    <input type="text" class="dotted-input w-24">
+                </div>
+                
+                <div class="flex items-center w-full">
+                    <span class="whitespace-nowrap mr-2">ชื่อผู้ประสานงาน</span>
+                    <input type="text" class="dotted-input flex-grow" style="min-width: 100px;">
+                    <span class="whitespace-nowrap mx-2">แผนก</span>
+                    <input type="text" class="dotted-input flex-grow" style="min-width: 100px;">
+                    <span class="whitespace-nowrap mx-2">ฝ่าย</span>
+                    <input type="text" class="dotted-input w-32">
+                </div>
+
+                <div class="flex items-center w-full">
+                    <span class="whitespace-nowrap mr-2">ส่วน</span>
+                    <input type="text" class="dotted-input w-48 mr-2">
+                    <span class="whitespace-nowrap mr-2">วันที่นัดซ่อมเครื่องจักร / เครื่องมือ</span>
+                    <input type="text" class="dotted-input flex-grow">
+                </div>
+            </div>
+
+            <div class="space-y-4 mb-6 relative">
+                <div class="ml-4">
+                    <span class="mr-2">บันทึกผลการพิจารณาซ่อมหรือย้าย เครื่องจักร / เครื่องมือ</span>
+                    <input type="text" class="dotted-input w-[400px]">
+                    <input type="text" class="dotted-input w-full mt-2">
+                    <input type="text" class="dotted-input w-full mt-2">
+                </div>
+                
+                <div class="ml-4 mt-4">
+                    <span class="mr-2">กรณีย้ายเครื่องจักรต้องตรวจสอบแผนผังไฟฟ้าโรงงาน</span>
+                    <input type="text" class="dotted-input w-[400px]">
+                    <input type="text" class="dotted-input w-full mt-2">
+                    <input type="text" class="dotted-input w-full mt-2">
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <div class="font-bold underline mb-2">ผลการดำเนินการ</div>
+                <div class="ml-8 space-y-2">
+                    <label class="flex items-center cursor-pointer">
+                        <input type="checkbox" class="mr-3 w-4 h-4"> เรียบร้อย
+                    </label>
+                    <div class="flex items-center">
+                        <label class="flex items-center cursor-pointer whitespace-nowrap mr-2">
+                            <input type="checkbox" class="mr-3 w-4 h-4"> ไม่เรียบร้อย(โปรดระบุ)
+                        </label>
+                        <input type="text" class="dotted-input flex-grow">
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-center mt-12 mb-4">
+                <!-- ซ้าย: ลงชื่อผู้ตรวจรับงาน -->
+                <div>
+                    <div class="mb-2">ลงชื่อผู้ตรวจรับงาน</div>
+                    <div class="flex items-center justify-center">
+                        <span class="mr-1">(</span>
+                        <input type="text" class="dotted-input w-32 text-center">
+                        <span class="ml-1">)</span>
+                    </div>
+                    <div class="mt-4 flex justify-center items-center gap-1 text-[12px]">
+                        <span>วันที่</span>
+                        <input type="text" class="dotted-input w-16 text-center">
+                        <span>เวลา :</span>
+                        <input type="text" class="dotted-input w-12 text-center">
+                    </div>
+                </div>
+                <!-- กลาง: ลงชื่อเจ้าหน้าที่ซ่อมบำรุง (เพิ่มใหม่) -->
+                <div>
+                    <div class="mb-2">ลงชื่อเจ้าหน้าที่ซ่อมบำรุง</div>
+                    <div class="flex items-center justify-center">
+                        <span class="mr-1">(</span>
+                        <input type="text" class="dotted-input w-32 text-center">
+                        <span class="ml-1">)</span>
+                    </div>
+                    <div class="mt-4 flex justify-center items-center gap-1 text-[12px]">
+                        <span>วันที่</span>
+                        <input type="text" class="dotted-input w-16 text-center">
+                        <span>เวลา :</span>
+                        <input type="text" class="dotted-input w-12 text-center">
+                    </div>
+                </div>
+                <!-- ขวา: ลงชื่อหัวหน้าแผนก -->
+                <div>
+                    <div class="mb-2">ลงชื่อหัวหน้าแผนก</div>
+                    <div class="flex items-center justify-center">
+                        <span class="mr-1">(</span>
+                        <input type="text" class="dotted-input w-32 text-center">
+                        <span class="ml-1">)</span>
+                    </div>
+                    <div class="mt-4 flex justify-center items-center gap-1 text-[12px]">
+                        <span>วันที่</span>
+                        <input type="text" class="dotted-input w-16 text-center">
+                        <span>เวลา :</span>
+                        <input type="text" class="dotted-input w-12 text-center">
+                    </div>
+                </div>
+            </div>
+
+            <div class="text-[11px] text-gray-500 mt-8">
+                Rev. A
+            </div>
+            
+        </div>
+    </div>
+</body>
+</html>
