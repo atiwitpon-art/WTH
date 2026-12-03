@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E0260-00012 - TEST PROC, AXIAL JUNCTION PDU</title>
+    <!-- โหลด Tailwind CSS สำหรับ UI แถบเครื่องมือและ Modal -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* ฟอนต์สำหรับ UI ภายนอกเอกสาร */
+        body {
+            font-family: 'Sarabun', 'Inter', sans-serif;
+            background-color: #e2e8f0;
+            color: #0f172a;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* ฟอนต์และสไตล์ของตัวเอกสารให้ตรงตามต้นฉบับ */
+        .doc-sheet {
+            font-family: "Times New Roman", Times, "Sarabun", serif;
+            background: #ffffff;
+            width: 210mm;
+            min-height: 297mm;
+            margin: 0 auto;
+            padding: 12mm 14mm;
+            box-sizing: border-box;
+            color: #000000;
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
+        }
+
+        /* ตารางมาตรฐานเอกสาร */
+        .doc-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        .doc-table th,
+        .doc-table td {
+            border: 1px solid #000000;
+            padding: 4px 6px;
+            vertical-align: middle;
+            font-size: 13px;
+            line-height: 1.25;
+        }
+
+        /* หัวตารางสีเทาตามแบบฟอร์ม */
+        .doc-grey-bg {
+            background-color: #d9d9d9 !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        /* กรอบนอกของหัวเอกสาร */
+        .header-box {
+            border: 1.8px solid #000000;
+        }
+
+        .header-box td {
+            border: 1px solid #000000;
+        }
+
+        /* ช่องกรอกข้อมูลในเอกสารให้ดูเรียบเนียน */
+        .doc-input {
+            width: 100%;
+            border: none;
+            outline: none;
+            background: transparent;
+            font-family: "Times New Roman", Times, "Sarabun", serif;
+            font-size: 13.5px;
+            color: #000000;
+            padding: 2px 4px;
+            box-sizing: border-box;
+            transition: background-color 0.15s ease;
+        }
+
+        .doc-input:hover {
+            background-color: rgba(59, 130, 246, 0.06);
+        }
+
+        .doc-input:focus {
+            background-color: rgba(59, 130, 246, 0.12);
+            border-radius: 2px;
+        }
+
+        /* สไตล์ Checkbox ให้เหมือนกล่องสี่เหลี่ยมในเอกสาร PDF */
+        .doc-checkbox {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 13px;
+            height: 13px;
+            border: 1.2px solid #000000;
+            background-color: #ffffff;
+            display: inline-grid;
+            place-content: center;
+            cursor: pointer;
+            vertical-align: middle;
+            margin: 0 4px 1px 0;
+            border-radius: 1px;
+            flex-shrink: 0;
+        }
+
+        .doc-checkbox::before {
+            content: "";
+            width: 8px;
+            height: 8px;
+            transform: scale(0);
+            transition: 100ms transform ease-in-out;
+            box-shadow: inset 1em 1em #000000;
+            clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+        }
+
+        .doc-checkbox:checked::before {
+            transform: scale(1);
+        }
+
+        /* ไฮไลท์สถานะสีอ่อนเฉพาะบนหน้าจอ (ไม่พิมพ์สีพื้นหลังลง PDF) */
+        @media screen {
+            .status-pass-bg {
+                background-color: #f0fdf4 !important;
+            }
+            .status-fail-bg {
+                background-color: #fef2f2 !important;
+            }
+            .field-missing-error {
+                background-color: #fee2e2 !important;
+                box-shadow: inset 0 0 0 2px #ef4444 !important;
+            }
+        }
+
+        /* การจัดหน้าสำหรับหน้าจอขนาดเล็ก (มือถือ/แท็บเล็ต) ให้เลื่อนดูเอกสาร A4 ได้ */
+        .sheet-scroll-wrapper {
+            width: 100%;
+            overflow-x: auto;
+            padding: 20px 12px 48px 12px;
+            box-sizing: border-box;
+        }
+
+        /* ตั้งค่าเฉพาะตอนสั่งพิมพ์ / บันทึกเป็น PDF */
+        @page {
+            size: A4 portrait;
+            margin: 0;
+        }
+
+        @media print {
+            body {
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+
+            .sheet-scroll-wrapper {
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+
+            .doc-sheet {
+                width: 210mm !important;
+                min-height: 297mm !important;
+                margin: 0 !important;
+                padding: 10mm 13mm !important;
+                box-shadow: none !important;
+                page-break-after: avoid;
+                page-break-inside: avoid;
+            }
+
+            .doc-input {
+                background: transparent !important;
+            }
+
+            .doc-input::placeholder {
+                color: transparent !important;
+            }
+
+            .status-pass-bg,
+            .status-fail-bg,
+            .field-missing-error {
+                background-color: transparent !important;
+                box-shadow: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- แถบเครื่องมือด้านบน (ซ่อนอัตโนมัติเมื่อพิมพ์/บันทึก PDF) -->
+    <header class="no-print sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- ชื่อระบบและสถานะสรุปผล -->
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-purple-700 text-white flex items-center justify-center font-bold shadow-sm">
+                    Z
+                </div>
+                <div>
+                    <h1 class="text-sm sm:text-base font-bold text-slate-900 leading-tight">
+                        ระบบกรอกแบบฟอร์ม Test Record (E0260-00012)
+                    </h1>
+                    <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-0.5">
+                        <span id="summaryBadge" class="inline-flex items-center gap-1 font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full">
+                            กรอกแล้ว: 0/17 ช่อง
+                        </span>
+                        <span id="passFailBadge" class="inline-flex items-center gap-1 font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
+                            Pass: 0 | Fail: 0
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ปุ่มควบคุมการทำงาน -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- สวิตช์คำนวณ Pass/Fail อัตโนมัติ -->
+                <label class="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200/80 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-700 cursor-pointer select-none transition">
+                    <input type="checkbox" id="autoEvalToggle" checked class="w-4 h-4 accent-purple-700 rounded cursor-pointer">
+                    <span>ประเมิน Pass/Fail อัตโนมัติ</span>
+                </label>
+
+                <button type="button" onclick="fillSampleData()" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium transition shadow-sm">
+                    กรอกตัวอย่าง
+                </button>
+
+                <button type="button" onclick="openClearModal()" class="px-3 py-2 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs sm:text-sm font-medium transition shadow-sm">
+                    ล้างข้อมูล
+                </button>
+
+                <button type="button" onclick="printDocument()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-xs sm:text-sm font-semibold transition shadow-md">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                    </svg>
+                    <span>พิมพ์ / บันทึก PDF</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- พื้นที่แสดงหน้ากระดาษ A4 -->
+    <main class="sheet-scroll-wrapper">
+        <div class="doc-sheet" id="printableDocument">
+
+            <!-- ================= 1. HEADER TABLE ================= -->
+            <table class="doc-table header-box mb-4">
+                <colgroup>
+                    <col style="width: 21%;">
+                    <col style="width: 11%;">
+                    <col style="width: 31%;">
+                    <col style="width: 18%;">
+                    <col style="width: 19%;">
+                </colgroup>
+                <tr>
+                    <!-- โลโก้ ZAP แบบ SVG ชัดเจนทุกความละเอียด -->
+                    <td rowspan="4" class="text-center align-middle" style="padding: 6px;">
+                        <svg viewBox="0 0 220 95" class="w-full max-w-[140px] mx-auto block" aria-label="ZAP Logo">
+                            <defs>
+                                <linearGradient id="zapGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#e11d74" />
+                                    <stop offset="50%" stop-color="#9333ea" />
+                                    <stop offset="100%" stop-color="#4c1d95" />
+                                </linearGradient>
+                            </defs>
+                            <!-- สัญลักษณ์สายฟ้าตัว Z -->
+                            <path d="M12 18 L92 31 L56 58 L112 84 L38 61 L69 36 Z" fill="url(#zapGrad)" />
+                            <!-- ข้อความ ZAP -->
+                            <text x="86" y="61" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="34" letter-spacing="1" fill="#1f2937">ZAP</text>
+                            <text x="163" y="45" font-family="Arial, sans-serif" font-size="7" fill="#4b5563">TM</text>
+                        </svg>
+                    </td>
+                    <td class="font-bold border-r-0" style="border-right: none; padding-left: 8px;">TYPE:</td>
+                    <td class="font-bold border-l-0" style="border-left: none;">TEST PROCEDURE</td>
+                    <td class="font-bold" style="padding-left: 8px;">Document No.:</td>
+                    <td class="font-bold" style="padding-left: 8px;">E0260-00012</td>
+                </tr>
+                <tr>
+                    <td rowspan="3" class="font-bold align-top" style="border-right: none; padding-top: 6px; padding-left: 8px;">TITLE:</td>
+                    <td rowspan="3" class="align-top" style="border-left: none; padding-top: 6px;">
+                        TEST PROC, AXIAL JUNCTION PDU
+                    </td>
+                    <td class="font-bold" style="padding-left: 8px;">Revision:</td>
+                    <td class="font-bold" style="padding-left: 8px;">C</td>
+                </tr>
+                <tr>
+                    <td class="font-bold" style="padding-left: 8px;">Release Date:</td>
+                    <td class="font-bold" style="padding-left: 8px;">31 March 2023</td>
+                </tr>
+                <tr>
+                    <td class="font-bold" style="padding-left: 8px;">ECO-000295</td>
+                    <td class="font-bold" style="padding-left: 8px;">
+                        <div class="flex justify-between pr-2">
+                            <span>Page</span>
+                            <span>4</span>
+                            <span>of</span>
+                            <span>4</span>
+                        </div>
+                    </td>
+                </tr>
+            </table>
+
+            <!-- ================= 2. SECTION TITLE ================= -->
+            <div class="font-bold mb-3" style="font-size: 13.5px; letter-spacing: 0.2px;">
+                <span class="mr-5">10.0</span>TEST RECORD:
+            </div>
+
+            <!-- ================= 3. PDU SERIAL NUMBER ================= -->
+            <table class="doc-table mb-4">
+                <colgroup>
+                    <col style="width: 52%;">
+                    <col style="width: 48%;">
+                </colgroup>
+                <tr>
+                    <th colspan="2" class="doc-grey-bg text-center font-bold" style="padding: 6px;">
+                        PDU Serial Number
+                    </th>
+                </tr>
+                <tr>
+                    <td class="text-center font-bold" style="padding: 6px;">
+                        PDU Serial Number
+                    </td>
+                    <td style="padding: 3px 6px;">
+                        <input type="text" id="pduSerial" data-save="pduSerial" class="doc-input text-center font-semibold" placeholder="กรอก PDU Serial Number...">
+                    </td>
+                </tr>
+            </table>
+
+            <!-- ================= 4. CONTINUITY TESTING ================= -->
+            <table class="doc-table mb-4">
+                <colgroup>
+                    <col style="width: 52%;">
+                    <col style="width: 48%;">
+                </colgroup>
+                <tr>
+                    <th colspan="2" class="doc-grey-bg text-center font-bold" style="padding: 6px;">
+                        Continuity Testing
+                    </th>
+                </tr>
+                <tr>
+                    <td class="text-center font-bold" style="padding: 6px;">
+                        Electrical Schematic
+                    </td>
+                    <td class="text-center" style="padding: 6px;">
+                        <label class="inline-flex items-center justify-center cursor-pointer select-none">
+                            <input type="checkbox" id="schematicAttached" data-save="schematicAttached" class="doc-checkbox">
+                            <span>Schematic Attached</span>
+                        </label>
+                    </td>
+                </tr>
+            </table>
+
+            <!-- ================= 5. VOLTAGE TESTING ================= -->
+            <table class="doc-table mb-5" id="voltageTable">
+                <colgroup>
+                    <col style="width: 18%;">
+                    <col style="width: 9%;">
+                    <col style="width: 9%;">
+                    <col style="width: 21%;">
+                    <col style="width: 21%;">
+                    <col style="width: 22%;">
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th colspan="6" class="doc-grey-bg text-center font-bold" style="padding: 6px;">
+                            Voltage Testing
+                        </th>
+                    </tr>
+                    <tr class="doc-grey-bg">
+                        <th class="text-center font-bold" style="padding: 5px;">Connectors</th>
+                        <th class="text-center font-bold" style="padding: 5px;">Pin #</th>
+                        <th class="text-center font-bold" style="padding: 5px;">Pin #</th>
+                        <th class="text-center font-bold" style="padding: 5px;">Expected Voltage (v)</th>
+                        <th class="text-center font-bold" style="padding: 5px;">Actual Voltage (v)</th>
+                        <th class="text-center font-bold" style="padding: 5px;">Results</th>
+                    </tr>
+                </thead>
+                <tbody id="voltageTableBody">
+                    <!-- แถวข้อมูลทั้ง 17 แถวจะถูกสร้างด้วย JavaScript เพื่อให้จัดการ Auto-Eval ได้แม่นยำ -->
+                </tbody>
+            </table>
+
+            <!-- ================= 6. SIGN-OFF TABLE (ช่องว่างเปล่าสำหรับเซ็นด้วยมือ) ================= -->
+            <table class="doc-table">
+                <colgroup>
+                    <col style="width: 16%;">
+                    <col style="width: 31%;">
+                    <col style="width: 33%;">
+                    <col style="width: 20%;">
+                </colgroup>
+                <thead>
+                    <tr class="doc-grey-bg">
+                        <th style="padding: 5px;"></th>
+                        <th class="text-center font-bold" style="padding: 5px;">Print Name</th>
+                        <th class="text-center font-bold" style="padding: 5px;">Signature</th>
+                        <th class="text-center font-bold" style="padding: 5px;">Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Performed By (เว้นว่างให้พนักงานกรอกและเซ็นด้วยมือ) -->
+                    <tr>
+                        <td class="doc-grey-bg font-bold" style="padding: 6px;">Performed By:</td>
+                        <td style="height: 38px;"></td>
+                        <td style="height: 38px;"></td>
+                        <td style="height: 38px;"></td>
+                    </tr>
+                    <!-- Reviewed By (เว้นว่างให้พนักงานกรอกและเซ็นด้วยมือ) -->
+                    <tr>
+                        <td class="doc-grey-bg font-bold" style="padding: 6px;">Reviewed By:</td>
+                        <td style="height: 38px;"></td>
+                        <td style="height: 38px;"></td>
+                        <td style="height: 38px;"></td>
+                    </tr>
+                </tbody>
+            </table>
+
+        </div>
+    </main>
+
+    <!-- ================= MODAL: ยืนยันการล้างข้อมูล ================= -->
+    <div id="clearModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-slate-200 p-6">
+            <div class="flex items-center gap-3 text-rose-600 mb-3">
+                <div class="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                    </svg>
+                </div>
+                <h3 class="font-bold text-slate-900 text-lg">ยืนยันการล้างข้อมูล?</h3>
+            </div>
+            <p class="text-sm text-slate-600 mb-5">
+                ข้อมูลที่กรอกทั้งหมดในแบบฟอร์มนี้จะถูกลบออก คุณต้องการดำเนินการต่อหรือไม่
+            </p>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeClearModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-sm font-medium transition">
+                    ยกเลิก
+                </button>
+                <button type="button" onclick="confirmClearAll()" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition">
+                    ลบข้อมูลทั้งหมด
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MODAL: แจ้งเตือนเมื่อกรอกข้อมูลไม่ครบ ================= -->
+    <div id="validationModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 p-6">
+            <div class="flex items-center gap-3 text-amber-600 mb-3">
+                <div class="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="font-bold text-slate-900 text-lg leading-tight">ไม่สามารถพิมพ์ / บันทึก PDF ได้</h3>
+                    <p id="validationSummaryText" class="text-xs text-slate-500 mt-0.5">กรุณากรอกข้อมูลและติ๊กเลือกให้ครบทุกช่อง</p>
+                </div>
+            </div>
+            <div class="bg-rose-50/70 border border-rose-200 rounded-xl p-3 max-h-56 overflow-y-auto mb-5">
+                <ul id="validationErrorList" class="list-disc list-inside space-y-1 text-xs sm:text-sm text-rose-800"></ul>
+            </div>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeValidationModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-sm font-medium transition">
+                    ปิด
+                </button>
+                <button type="button" onclick="focusFirstMissingField()" class="px-4 py-2 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-sm font-semibold transition">
+                    ไปยังช่องที่ยังไม่ได้กรอก
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast แจ้งเตือนมุมขวาล่าง -->
+    <div id="toast" class="no-print fixed bottom-5 right-5 z-50 translate-y-20 opacity-0 transition-all duration-300 pointer-events-none bg-slate-900 text-white text-sm px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+        <span id="toastText">บันทึกข้อมูลอัตโนมัติแล้ว</span>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. โครงสร้างข้อมูลตาราง Voltage Testing ทั้ง 17 แถว ตามเอกสารต้นฉบับ
+        // =========================================================================
+        const VOLTAGE_ROWS = [
+            // P1 (3 แถว)
+            { id: 'p1_1_2', connector: 'P1', rowspan: 3, pin1: '1', pin2: '2', expected: '188 – 228 VAC', min: 188, max: 228 },
+            { id: 'p1_1_3', connector: null, rowspan: 0, pin1: '1', pin2: '3', expected: '188 – 228 VAC', min: 188, max: 228 },
+            { id: 'p1_2_3', connector: null, rowspan: 0, pin1: '2', pin2: '3', expected: '188 – 228 VAC', min: 188, max: 228 },
+            // P2 (3 แถว)
+            { id: 'p2_1_2', connector: 'P2', rowspan: 3, pin1: '1', pin2: '2', expected: '188 – 228 VAC', min: 188, max: 228 },
+            { id: 'p2_1_3', connector: null, rowspan: 0, pin1: '1', pin2: '3', expected: '188 – 228 VAC', min: 188, max: 228 },
+            { id: 'p2_2_3', connector: null, rowspan: 0, pin1: '2', pin2: '3', expected: '188 – 228 VAC', min: 188, max: 228 },
+            // PS1 (1 แถว)
+            { id: 'ps1_v',  connector: 'PS1', rowspan: 1, pin1: '+V', pin2: '-V', expected: '23.5 – 24.5 VDC', min: 23.5, max: 24.5 },
+            // J1 (3 แถว)
+            { id: 'j1_1_2', connector: 'J1', rowspan: 3, pin1: '1', pin2: '2', expected: '188 – 228 VAC', min: 188, max: 228 },
+            { id: 'j1_1_3', connector: null, rowspan: 0, pin1: '1', pin2: '3', expected: '188 – 228 VAC', min: 188, max: 228 },
+            { id: 'j1_2_3', connector: null, rowspan: 0, pin1: '2', pin2: '3', expected: '188 – 228 VAC', min: 188, max: 228 },
+            // J2 (3 แถว)
+            { id: 'j2_1_2', connector: 'J2', rowspan: 3, pin1: '1', pin2: '2', expected: '188 – 228 VAC', min: 188, max: 228 },
+            { id: 'j2_1_3', connector: null, rowspan: 0, pin1: '1', pin2: '3', expected: '188 – 228 VAC', min: 188, max: 228 },
+            { id: 'j2_2_3', connector: null, rowspan: 0, pin1: '2', pin2: '3', expected: '188 – 228 VAC', min: 188, max: 228 },
+            // J3 (4 แถว)
+            { id: 'j3_11_12', connector: 'J3', rowspan: 4, pin1: '11', pin2: '12', expected: '188 – 228 VAC', min: 188, max: 228 },
+            { id: 'j3_1_2',   connector: null, rowspan: 0, pin1: '1',  pin2: '2',  expected: '188 – 228 VAC', min: 188, max: 228 },
+            { id: 'j3_1_3',   connector: null, rowspan: 0, pin1: '1',  pin2: '3',  expected: '188 – 228 VAC', min: 188, max: 228 },
+            { id: 'j3_2_3',   connector: null, rowspan: 0, pin1: '2',  pin2: '3',  expected: '188 – 228 VAC', min: 188, max: 228 }
+        ];
+
+        const STORAGE_KEY = 'zap_pdu_test_record_v1';
+        let firstMissingElement = null;
+        let toastTimer = null;
+
+        // =========================================================================
+        // 2. สร้างตาราง Voltage Testing และผูก Event
+        // =========================================================================
+        function renderVoltageTable() {
+            const tbody = document.getElementById('voltageTableBody');
+            tbody.innerHTML = '';
+
+            VOLTAGE_ROWS.forEach((row) => {
+                const tr = document.createElement('tr');
+                tr.dataset.rowId = row.id;
+
+                let connectorCell = '';
+                if (row.connector) {
+                    connectorCell = `<td rowspan="${row.rowspan}" class="text-center font-bold">${row.connector}</td>`;
+                }
+
+                tr.innerHTML = `
+                    ${connectorCell}
+                    <td class="text-center font-bold">${row.pin1}</td>
+                    <td class="text-center font-bold">${row.pin2}</td>
+                    <td class="text-center font-bold">${row.expected}</td>
+                    <td id="valCell_${row.id}" style="padding: 2px 4px;">
+                        <input
+                            type="text"
+                            inputmode="decimal"
+                            id="val_${row.id}"
+                            data-row-id="${row.id}"
+                            data-min="${row.min}"
+                            data-max="${row.max}"
+                            class="doc-input text-center voltage-input"
+                            placeholder=""
+                            autocomplete="off"
+                        >
+                    </td>
+                    <td id="resCell_${row.id}" class="text-center" style="padding: 3px 4px;">
+                        <div class="inline-flex items-center justify-center gap-3">
+                            <label class="inline-flex items-center cursor-pointer select-none">
+                                <input type="checkbox" id="pass_${row.id}" data-row-id="${row.id}" data-result="pass" class="doc-checkbox result-checkbox">
+                                <span>Pass</span>
+                            </label>
+                            <label class="inline-flex items-center cursor-pointer select-none">
+                                <input type="checkbox" id="fail_${row.id}" data-row-id="${row.id}" data-result="fail" class="doc-checkbox result-checkbox">
+                                <span>Fail</span>
+                            </label>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // ผูก Event เมื่อกรอกค่า Actual Voltage
+            document.querySelectorAll('.voltage-input').forEach((input) => {
+                input.addEventListener('input', (e) => {
+                    const rowId = e.target.dataset.rowId;
+                    const valStr = e.target.value.trim();
+                    const autoEval = document.getElementById('autoEvalToggle').checked;
+
+                    if (valStr !== '') {
+                        e.target.closest('td')?.classList.remove('field-missing-error');
+                    }
+
+                    if (autoEval) {
+                        const passBox = document.getElementById(`pass_${rowId}`);
+                        const failBox = document.getElementById(`fail_${rowId}`);
+                        const num = parseFloat(valStr.replace(/[^0-9.\-]/g, ''));
+
+                        if (valStr === '' || isNaN(num)) {
+                            passBox.checked = false;
+                            failBox.checked = false;
+                        } else {
+                            const min = parseFloat(e.target.dataset.min);
+                            const max = parseFloat(e.target.dataset.max);
+                            if (num >= min && num <= max) {
+                                passBox.checked = true;
+                                failBox.checked = false;
+                            } else {
+                                passBox.checked = false;
+                                failBox.checked = true;
+                            }
+                            passBox.closest('td')?.classList.remove('field-missing-error');
+                        }
+                        updateRowVisualStatus(rowId);
+                    }
+                    updateSummaryAndSave();
+                });
+            });
+
+            // ผูก Event เมื่อคลิกติ๊ก Pass หรือ Fail ด้วยตนเอง (เลือกได้ทีละ 1 ตัวเลือก)
+            document.querySelectorAll('.result-checkbox').forEach((cb) => {
+                cb.addEventListener('change', (e) => {
+                    const rowId = e.target.dataset.rowId;
+                    const type = e.target.dataset.result;
+                    const passBox = document.getElementById(`pass_${rowId}`);
+                    const failBox = document.getElementById(`fail_${rowId}`);
+
+                    if (type === 'pass' && passBox.checked) {
+                        failBox.checked = false;
+                    } else if (type === 'fail' && failBox.checked) {
+                        passBox.checked = false;
+                    }
+                    e.target.closest('td')?.classList.remove('field-missing-error');
+                    updateRowVisualStatus(rowId);
+                    updateSummaryAndSave();
+                });
+            });
+        }
+
+        // อัปเดตสีพื้นหลังอ่อนๆ บนหน้าจอของแต่ละแถวตามผล Pass/Fail
+        function updateRowVisualStatus(rowId) {
+            const valCell = document.getElementById(`valCell_${rowId}`);
+            const resCell = document.getElementById(`resCell_${rowId}`);
+            const passChecked = document.getElementById(`pass_${rowId}`).checked;
+            const failChecked = document.getElementById(`fail_${rowId}`).checked;
+
+            valCell.classList.remove('status-pass-bg', 'status-fail-bg');
+            resCell.classList.remove('status-pass-bg', 'status-fail-bg');
+
+            if (passChecked) {
+                valCell.classList.add('status-pass-bg');
+                resCell.classList.add('status-pass-bg');
+            } else if (failChecked) {
+                valCell.classList.add('status-fail-bg');
+                resCell.classList.add('status-fail-bg');
+            }
+        }
+
+        // =========================================================================
+        // 3. ระบบกด Enter / Shift+Enter และลูกศร ขึ้น-ลง เพื่อเลื่อนช่องกรอกอัตโนมัติ
+        // =========================================================================
+        function setupKeyboardNavigation() {
+            const docSheet = document.getElementById('printableDocument');
+            if (!docSheet) return;
+
+            docSheet.addEventListener('keydown', (e) => {
+                const target = e.target;
+                if (!target || !target.classList.contains('doc-input')) return;
+
+                // รองรับปุ่ม Enter (ไปช่องถัดไป) และ Shift+Enter (ย้อนกลับช่องก่อนหน้า)
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const allInputs = Array.from(docSheet.querySelectorAll('input.doc-input:not([disabled])'));
+                    const currentIndex = allInputs.indexOf(target);
+                    if (currentIndex === -1) return;
+
+                    const nextIndex = e.shiftKey ? currentIndex - 1 : currentIndex + 1;
+                    if (nextIndex >= 0 && nextIndex < allInputs.length) {
+                        const nextInput = allInputs[nextIndex];
+                        nextInput.focus();
+                        if (nextInput.type === 'text') {
+                            nextInput.select();
+                        }
+                    } else if (!e.shiftKey && currentIndex === allInputs.length - 1) {
+                        target.blur();
+                    }
+                    return;
+                }
+
+                // รองรับปุ่มลูกศรขึ้น/ลง สำหรับช่อง Actual Voltage (เหมือนใช้งานใน Excel)
+                if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && target.classList.contains('voltage-input')) {
+                    e.preventDefault();
+                    const voltageInputs = Array.from(docSheet.querySelectorAll('input.voltage-input'));
+                    const currentIndex = voltageInputs.indexOf(target);
+                    const nextIndex = e.key === 'ArrowDown' ? currentIndex + 1 : currentIndex - 1;
+                    if (nextIndex >= 0 && nextIndex < voltageInputs.length) {
+                        voltageInputs[nextIndex].focus();
+                        voltageInputs[nextIndex].select();
+                    }
+                }
+            });
+        }
+
+        // =========================================================================
+        // 4. ระบบสรุปผลและบันทึกข้อมูลอัตโนมัติ (localStorage)
+        // =========================================================================
+        function updateSummaryAndSave() {
+            let filledCount = 0;
+            let passCount = 0;
+            let failCount = 0;
+
+            VOLTAGE_ROWS.forEach((row) => {
+                const val = document.getElementById(`val_${row.id}`).value.trim();
+                const isPass = document.getElementById(`pass_${row.id}`).checked;
+                const isFail = document.getElementById(`fail_${row.id}`).checked;
+
+                if (val !== '') filledCount++;
+                if (isPass) passCount++;
+                if (isFail) failCount++;
+            });
+
+            document.getElementById('summaryBadge').textContent = `กรอกแล้ว: ${filledCount}/${VOLTAGE_ROWS.length} ช่อง`;
+            document.getElementById('passFailBadge').innerHTML = `
+                <span class="text-emerald-700 font-semibold">Pass: ${passCount}</span>
+                <span class="text-slate-300">|</span>
+                <span class="text-rose-700 font-semibold">Fail: ${failCount}</span>
+            `;
+
+            saveToLocalStorage();
+        }
+
+        function saveToLocalStorage() {
+            try {
+                const data = {
+                    pduSerial: document.getElementById('pduSerial').value,
+                    schematicAttached: document.getElementById('schematicAttached').checked,
+                    autoEval: document.getElementById('autoEvalToggle').checked,
+                    voltages: {}
+                };
+
+                VOLTAGE_ROWS.forEach((row) => {
+                    data.voltages[row.id] = {
+                        val: document.getElementById(`val_${row.id}`).value,
+                        pass: document.getElementById(`pass_${row.id}`).checked,
+                        fail: document.getElementById(`fail_${row.id}`).checked
+                    };
+                });
+
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+            } catch (err) {
+                console.warn('ไม่สามารถบันทึกข้อมูลลง LocalStorage ได้:', err);
+            }
+        }
+
+        function loadFromLocalStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const data = JSON.parse(raw);
+
+                if (data.pduSerial !== undefined) document.getElementById('pduSerial').value = data.pduSerial;
+                if (data.schematicAttached !== undefined) document.getElementById('schematicAttached').checked = data.schematicAttached;
+                if (data.autoEval !== undefined) document.getElementById('autoEvalToggle').checked = data.autoEval;
+
+                if (data.voltages) {
+                    VOLTAGE_ROWS.forEach((row) => {
+                        const savedRow = data.voltages[row.id];
+                        if (savedRow) {
+                            document.getElementById(`val_${row.id}`).value = savedRow.val || '';
+                            document.getElementById(`pass_${row.id}`).checked = !!savedRow.pass;
+                            document.getElementById(`fail_${row.id}`).checked = !!savedRow.fail;
+                            updateRowVisualStatus(row.id);
+                        }
+                    });
+                }
+                updateSummaryAndSave();
+            } catch (err) {
+                console.warn('ไม่สามารถโหลดข้อมูลจาก LocalStorage ได้:', err);
+            }
+        }
+
+        // =========================================================================
+        // 5. ระบบตรวจสอบความครบถ้วนก่อนพิมพ์ / บันทึก PDF (Form Validation)
+        // =========================================================================
+        function clearValidationErrors() {
+            document.querySelectorAll('.field-missing-error').forEach((el) => {
+                el.classList.remove('field-missing-error');
+            });
+            firstMissingElement = null;
+        }
+
+        function validateForm() {
+            clearValidationErrors();
+            const missingItems = [];
+
+            const markMissing = (cellEl, focusEl, label) => {
+                if (cellEl) cellEl.classList.add('field-missing-error');
+                if (!firstMissingElement && (focusEl || cellEl)) {
+                    firstMissingElement = focusEl || cellEl;
+                }
+                missingItems.push(label);
+            };
+
+            // 1. ตรวจสอบ PDU Serial Number
+            const pduSerial = document.getElementById('pduSerial');
+            if (!pduSerial.value.trim()) {
+                markMissing(pduSerial.closest('td'), pduSerial, 'PDU Serial Number');
+            }
+
+            // 2. ตรวจสอบ Continuity Testing (Schematic Attached)
+            const schematic = document.getElementById('schematicAttached');
+            if (!schematic.checked) {
+                markMissing(schematic.closest('td'), schematic, 'Continuity Testing: Schematic Attached');
+            }
+
+            // 3. ตรวจสอบตาราง Voltage Testing ทั้ง 17 แถว (Actual Voltage และ Pass/Fail)
+            let currentConnector = '';
+            VOLTAGE_ROWS.forEach((row) => {
+                if (row.connector) currentConnector = row.connector;
+                const valInput = document.getElementById(`val_${row.id}`);
+                const passBox = document.getElementById(`pass_${row.id}`);
+                const failBox = document.getElementById(`fail_${row.id}`);
+                const rowLabel = `Voltage Testing ${currentConnector} (Pin ${row.pin1}–${row.pin2})`;
+
+                if (!valInput.value.trim()) {
+                    markMissing(valInput.closest('td'), valInput, `${rowLabel} — ยังไม่กรอก Actual Voltage`);
+                }
+                if (!passBox.checked && !failBox.checked) {
+                    markMissing(passBox.closest('td'), passBox, `${rowLabel} — ยังไม่ติ๊กผล Pass/Fail`);
+                }
+            });
+
+            return missingItems;
+        }
+
+        function openValidationModal(missingItems) {
+            const listEl = document.getElementById('validationErrorList');
+            const summaryEl = document.getElementById('validationSummaryText');
+            summaryEl.textContent = `พบข้อมูลที่ยังไม่ได้กรอกหรือติ๊กเลือกทั้งหมด ${missingItems.length} รายการ`;
+            listEl.innerHTML = missingItems.map((item) => `<li>${item}</li>`).join('');
+
+            const modal = document.getElementById('validationModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeValidationModal() {
+            const modal = document.getElementById('validationModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function focusFirstMissingField() {
+            closeValidationModal();
+            if (!firstMissingElement) return;
+
+            firstMissingElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (typeof firstMissingElement.focus === 'function' && firstMissingElement.tagName !== 'TD') {
+                setTimeout(() => firstMissingElement.focus(), 250);
+            }
+        }
+
+        function printDocument() {
+            const missingItems = validateForm();
+            if (missingItems.length > 0) {
+                openValidationModal(missingItems);
+                return;
+            }
+
+            // ตั้งชื่อไฟล์ PDF อัตโนมัติตาม Document No. และ PDU Serial Number
+            const serial = document.getElementById('pduSerial').value.trim();
+            const originalTitle = document.title;
+            document.title = serial ? `E0260-00012_TestRecord_${serial}` : 'E0260-00012_TestRecord';
+
+            window.print();
+
+            // คืนชื่อ Title เดิมหลังเปิดหน้าต่างพิมพ์
+            setTimeout(() => {
+                document.title = originalTitle;
+            }, 1000);
+        }
+
+        // =========================================================================
+        // 6. กรอกข้อมูลตัวอย่าง & ล้างข้อมูลทั้งหมด
+        // =========================================================================
+        function fillSampleData() {
+            document.getElementById('pduSerial').value = 'PDU-AX-2026-0048';
+            document.getElementById('schematicAttached').checked = true;
+
+            VOLTAGE_ROWS.forEach((row) => {
+                const sampleVal = row.id === 'ps1_v'
+                    ? (23.8 + Math.random() * 0.5).toFixed(2)
+                    : (205 + Math.random() * 6).toFixed(1);
+
+                document.getElementById(`val_${row.id}`).value = sampleVal;
+                document.getElementById(`pass_${row.id}`).checked = true;
+                document.getElementById(`fail_${row.id}`).checked = false;
+                updateRowVisualStatus(row.id);
+            });
+
+            clearValidationErrors();
+            updateSummaryAndSave();
+            showToast('กรอกข้อมูลตัวอย่างเรียบร้อยแล้ว');
+        }
+
+        function openClearModal() {
+            const modal = document.getElementById('clearModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeClearModal() {
+            const modal = document.getElementById('clearModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmClearAll() {
+            document.getElementById('pduSerial').value = '';
+            document.getElementById('schematicAttached').checked = false;
+
+            VOLTAGE_ROWS.forEach((row) => {
+                document.getElementById(`val_${row.id}`).value = '';
+                document.getElementById(`pass_${row.id}`).checked = false;
+                document.getElementById(`fail_${row.id}`).checked = false;
+                updateRowVisualStatus(row.id);
+            });
+
+            localStorage.removeItem(STORAGE_KEY);
+            clearValidationErrors();
+            updateSummaryAndSave();
+            closeClearModal();
+            showToast('ล้างข้อมูลทั้งหมดเรียบร้อยแล้ว');
+        }
+
+        // =========================================================================
+        // 7. Toast แจ้งเตือน
+        // =========================================================================
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastText').textContent = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2500);
+        }
+
+        // =========================================================================
+        // 8. เริ่มต้นการทำงานเมื่อโหลดหน้าเว็บ
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            renderVoltageTable();
+            setupKeyboardNavigation();
+            loadFromLocalStorage();
+
+            // ผูกการบันทึกอัตโนมัติกับช่องกรอกข้อมูลทั่วไป และล้างกรอบแดงเมื่อกรอกครบ
+            document.querySelectorAll('[data-save]').forEach((el) => {
+                const handleUpdate = () => {
+                    if ((el.type === 'checkbox' && el.checked) || (el.type !== 'checkbox' && el.value.trim() !== '')) {
+                        el.closest('td')?.classList.remove('field-missing-error');
+                    }
+                    saveToLocalStorage();
+                };
+                el.addEventListener('input', handleUpdate);
+                el.addEventListener('change', handleUpdate);
+            });
+
+            document.getElementById('autoEvalToggle').addEventListener('change', saveToLocalStorage);
+
+            // ดักการกดคีย์ลัด Ctrl+P หรือ Cmd+P ให้ผ่านการตรวจสอบความครบถ้วนก่อนพิมพ์ทุกครั้ง
+            window.addEventListener('keydown', (e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+                    e.preventDefault();
+                    printDocument();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
